@@ -1,279 +1,447 @@
 # Drishti Smart Navigation Cane (`DRISHTI_101`) — `v1.5.20+38`
 
-> Assistive mobility, live GPS tracking, safe-zone geofencing, emergency SOS dispatch, and bilingual (English / Hindi) Vision Assist ecosystem pairing an **ESP32 smart cane** with a **Flutter Android app** and **Firebase backend**.
+> End-to-end assistive mobility, live GPS tracking, safe-zone geofencing, emergency SOS dispatch, and bilingual (English / Hindi) AI Vision ecosystem pairing an **ESP32 Smart Cane** with a **Flutter Android App** and **Firebase Cloud Backend**.
+
+*(Platform support: engineered and built for **Android** API 24+ right now; no iOS or Web targets are configured.)*
 
 ---
 
 ## Table of Contents
 
-1. [System Architecture](#system-architecture)
+1. [System Architecture & Operating Modes](#system-architecture--operating-modes)
 2. [Recent Updates (`v1.5.19+37` – `v1.5.20+38`)](#recent-updates-v151937--v152038)
-3. [Hardware Requirements & Wiring](#hardware-requirements--wiring)
-4. [Software, SDKs & Dependencies](#software-sdks--dependencies)
-5. [Mobile Permissions & Device Requirements](#mobile-permissions--device-requirements)
-6. [Security & Demo Key Configuration](#security--demo-key-configuration)
-7. [Setup, Build, Flash & Deploy](#setup-build-flash--deploy)
-8. [Verification & Tests](#verification--tests)
-9. [Disclaimer](#disclaimer)
+3. [Complete Repository Map](#complete-repository-map)
+4. [Hardware Bill of Materials (BOM)](#hardware-bill-of-materials-bom)
+5. [Pin-to-Pin ESP32 Wiring Guide & Schematics](#pin-to-pin-esp32-wiring-guide--schematics)
+6. [Software, SDKs, Native Assets & Permissions](#software-sdks-native-assets--permissions)
+7. [Zero-to-Working Setup: Step-by-Step Guide](#zero-to-working-setup-step-by-step-guide)
+8. [First Boot, Pairing & End-to-End Walkthrough](#first-boot-pairing--end-to-end-walkthrough)
+9. [Verification, Automated Tests & Troubleshooting](#verification-automated-tests--troubleshooting)
+10. [Disclaimer](#disclaimer)
 
 ---
 
-## System Architecture
+## System Architecture & Operating Modes
 
 ```text
-+-------------------------------------------------------------------------+
-|                    PHYSICAL SMART CANE (ESP32 Firmware)                 |
-|                                                                         |
-|  Core 1 (Real-Time Loop): HC-SR04 Ultrasonic, FC-37 Rain/Puddle,        |
-|                           PBS-11B SOS Button, SFM-27 Buzzer, Vibrator   |
-|  Core 0 (Async Cloud):    NEO-6M GPS (UART2), Warm TLS Keep-Alive,      |
-|                           Offline Event Queue, Wi-Fi / Mobile Hotspot   |
-+------------------------------------+------------------------------------+
-                                     | HTTPS / TLS 1.2+ (HMAC or Firebase Auth REST)
-                                     v
-+-------------------------------------------------------------------------+
-|                        FIREBASE & CLOUD FUNCTIONS                       |
-|                                                                         |
-|  - Cloud Firestore + Fail-Closed RBAC (`firestore.rules` & indexes)     |
-|  - Firebase Auth (Caregiver accounts + per-device Spark authRequests)   |
-|  - Cloud Functions v2 (`ingestTelemetry`, `ackCommand`, server geofence,  |
-|    `onDeviceEventCreated` / `onGuardianInviteCreated` high-priority FCM)|
-+------------------------------------+------------------------------------+
-                                     | Realtime Snapshots + FCM Wake-Ups
-                                     v
-+-------------------------------------------------------------------------+
-|                   DRISHTI FLUTTER APP (Android / Riverpod)              |
-|                                                                         |
-|  - Caregiver Dashboard, Guardian Circle (4-digit invites), Diagnostics  |
-|  - Live GPS Map (`flutter_map` OSM/CARTO + optional Google Maps SDK)    |
-|  - Accuracy-Gated Geofence (`<=25m` accuracy, 30m hysteresis, 2 fixes)  |
-|  - Full-Screen Urgent SOS Hub + Bilingual (EN / HI) Vision Assist AI    |
-+-------------------------------------------------------------------------+
++-----------------------------------------------------------------------------+
+|                    PHYSICAL SMART CANE (ESP32 Firmware)                     |
+|                                                                             |
+|  Core 1 (Real-Time Loop): HC-SR04 Ultrasonic (GPIO5/18), FC-37 Rain (34/35) |
+|                           PBS-11B SOS Button (GPIO33), SFM-27 Buzzer (23),  |
+|                           Coin Vibrator Motor (GPIO26), Status LED (GPIO2)  |
+|  Core 0 (Async Cloud):    u-blox NEO-6M GPS UART2 (GPIO16/17), 12-Slot      |
+|                           Offline Event Queue, Warm TLS, Wi-Fi / Hotspot    |
++--------------------------------------+--------------------------------------+
+                                       | HTTPS / TLS 1.2+ (HMAC or Auth REST)
+                                       v
++-----------------------------------------------------------------------------+
+|                        FIREBASE & CLOUD FUNCTIONS                           |
+|                                                                             |
+|  - Cloud Firestore + Fail-Closed RBAC (`firestore.rules` & indexes)         |
+|  - Firebase Auth (Caregiver email/password + per-device Spark authRequests) |
+|  - Cloud Functions v2 (`ingestTelemetry`, `ackCommand`, server geofencing,  |
+|    `onDeviceEventCreated` / `onGuardianInviteCreated` FCM push wake-ups)    |
++--------------------------------------+--------------------------------------+
+                                       | Realtime Streams + FCM Data Messages
+                                       v
++-----------------------------------------------------------------------------+
+|                   DRISHTI FLUTTER APP (Android / Riverpod 3)                |
+|                                                                             |
+|  - Caregiver Dashboard, Diagnostics, Offline-Queued Remote Config & Buzzer  |
+|  - Guardian Circle (4-digit invite codes + role-based Primary/Secondary/SOS)|
+|  - Live GPS Map (`flutter_map` OSM/CARTO + optional Google Maps SDK)        |
+|  - Geofence Engine (<= 25m accuracy gate, 30m hysteresis, 2-fix confirm)    |
+|  - Full-Screen SOS Hub + Bilingual (EN / HI) Vision Assist (TFLite + Groq)  |
++-----------------------------------------------------------------------------+
 ```
 
-**Dual Backend Support:**
-- **Blaze Plan (Recommended):** ESP32 signs requests with **HMAC-SHA256** (`ingestTelemetry` / `ackCommand`), server-side `onLocationCreated` evaluates geofences authoritatively, and Cloud Functions dispatch data-only high-priority FCM wake-ups.
-- **Spark Plan Fallback:** ESP32 provisions a per-device Firebase Auth account via NVS (`deviceAuthUid`), requests primary owner approval in `/authRequests`, and writes telemetry directly via authenticated Firestore REST while the guardian app evaluates geofence transitions locally.
+### Choose Your Cloud Backend Tier
 
-*(Platform scope: built and configured for **Android**; no iOS or Web targets are currently active.)*
+| Feature | **Firebase Spark Plan (Free)** | **Firebase Blaze Plan (Recommended)** |
+| :--- | :--- | :--- |
+| **How ESP32 uploads data** | Per-device Firebase Auth account cached in NVS (`deviceAuthUid`), approved once in the app via `/authRequests`, writing over Firestore REST. | Signs JSON payloads with **HMAC-SHA256** (`X-Device-Id`, `X-Timestamp`, `X-Signature`) to `ingestTelemetry` & `ackCommand`. |
+| **Replay protection & geofence** | Geofence evaluated cleanly in the caregiver Flutter app (`GeofenceEngineNotifier`). | Authoritative server-side geofencing (`onLocationCreated`) + single-use replay tokens (`/seenSignatures` with TTL). |
+| **SOS push alerts** | Foreground/local alerts + Firestore realtime listeners in app. | High-priority data-only FCM Android background/lock-screen wake-ups (`onDeviceEventCreated`). |
 
 ---
 
 ## Recent Updates (`v1.5.19+37` – `v1.5.20+38`)
 
-- **Mapping & Geofencing Reliability:** Updated to `flutter_map ^8.3.2` (`RichAttributionWidget`), refactored `LiveMapScreen` overlay stacking with `LayoutBuilder`, hid the Google Maps SDK toggle when `GOOGLE_MAPS_API_KEY` is unconfigured, deduplicated single outside GPS fixes in `GeofenceEngineNotifier` across zone re-emissions, guarded async `_reverseGeocode` responses against stale overwrites and manual zone-label edits, and hardened Cloud Function coordinate validation against `null`/`""`/boolean coercion.
-- **Emergency SOS & Accessibility:** Added an unpaired-device guard and error handling to Assistive Vision SOS triggers, fixed async SOS acceptance confirmation/error `SnackBar` context scoping and `320dp` `@ 1.50x` text-scale overflows in `MultipleGuardiansScreen` (`_SosCoordinationBanner` and `_GuardianCard`), enforced WCAG AA (`>= 4.5:1`) contrast across Light/Dark themes and SnackBars, and standardized `>= 48x48dp` interactive tap targets app-wide.
-- **ESP32 Firmware & Auth Hardening:** Added `2.5s` boot grace and multi-sample SOS GPIO33 EMI debouncing, refined FC-37 rain sensor digital threshold gating (`AO <= 3500`), cleared stale NVS UIDs on `EMAIL_EXISTS`, and ensured Spark Auth token readiness prior to GPS/command/config REST syncs.
-- **Automated Verification:** Expanded the suite to **256 Flutter tests** (`flutter test`, including [audit_regression_test.dart](test/audit_regression_test.dart)) and **13 Cloud Functions unit tests** (`node --test geofence_and_hmac.test.js`). See [CHANGELOG.md](CHANGELOG.md) for the complete release history.
+- **Mapping & Geofencing Reliability:** Upgraded `flutter_map` (`^8.3.2` with `RichAttributionWidget`), refactored `LiveMapScreen` overlay stacking via `LayoutBuilder`, gated the Google Maps SDK toggle on `GOOGLE_MAPS_API_KEY`, deduplicated single outside GPS fixes in `GeofenceEngineNotifier` across zone edits/stream replays, added request sequencing & manual-label edit guards to `GeofenceScreen._reverseGeocode`, and tightened server geofence numeric coordinate checks (`functions/geofence_and_hmac.js`).
+- **Emergency SOS & Accessibility:** Blocked unpaired Vision Assist SOS triggers safely, scoped parent `ScaffoldMessenger` across async SOS dialog closes in `MultipleGuardiansScreen` with confirmation/error feedback, fixed compact `320dp` (`1.50x` text scale) `RenderFlex` overflows in `_SosCoordinationBanner` and `_GuardianCard`, enforced WCAG AA (`>= 4.5:1`) contrast across Light/Dark themes and SnackBars, and standardized `>= 48x48dp` interactive hit targets across screens.
+- **ESP32 Firmware Hardening:** Added `2.5s` boot grace + multi-sample (`~24ms`) SOS button EMI debouncing, refined FC-37 rain sensor threshold gating (`AO <= 3500` guard), cleared stale NVS UIDs on `EMAIL_EXISTS`, and ensured Spark Auth token readiness across GPS/command/config syncs.
+- **Verification Coverage:** Expanded tests to **256 Flutter tests** (including [audit_regression_test.dart](test/audit_regression_test.dart)) and **13 Cloud Functions unit tests** ([geofence_and_hmac.test.js](functions/geofence_and_hmac.test.js)). Full changelog in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Hardware Requirements & Wiring
+## Complete Repository Map
 
-### Bill of Materials (BOM)
+Use this map to locate where every piece of mobile, native Android, cloud, and hardware code lives:
+
+```text
+smart_navigation/
+├── lib/
+│   ├── main.dart                                # App bootstrap, Firebase/local init, ProviderScope
+│   ├── firebase_options.dart                    # Sanitized Android FirebaseOptions reading FIREBASE_* defines
+│   ├── app/
+│   │   ├── app.dart                             # Root MaterialApp.router, theme, auto-unpair guard, FCM init
+│   │   ├── router.dart                          # go_router routes, auth/pairing redirects, 404 screen
+│   │   └── theme/                               # AppColors, AppTheme, AppTypography, ThemeController
+│   ├── core/
+│   │   ├── config/env_config.dart               # Compile-time env access (Groq, Google Maps, USE_FIREBASE)
+│   │   ├── constants/app_version.dart           # Synchronized SemVer (1.5.20+38)
+│   │   ├── localization/app_language.dart       # Shared English / Hindi UI & speech preference
+│   │   ├── services/                            # EmergencyAlertService, NotificationService, FcmPushService,
+│   │   │                                        # OfflineSyncQueue, AuthStorageService, GeofenceAlertService,
+│   │   │                                        # SharedTtsEngine, NetworkResilience, ErrorTrackingService
+│   │   ├── utils/                               # PasswordValidator, ResilientStream
+│   │   └── widgets/                             # Reusable Material/Neumorphic widgets, StatusBadge, AppDialog
+│   ├── features/
+│   │   ├── auth/                                # Welcome, Login, Register, PairDevice & AuthController
+│   │   ├── dashboard/                           # DashboardScreen, DeviceStatusCard, QuickActions, SecondSense, UrgentSosBanner
+│   │   ├── geofence/                            # GeofenceEngineNotifier & interactive OSM Safe-Zone editor
+│   │   ├── guardians/                           # MultipleGuardiansScreen, Invite/Edit sheets, GuardiansNotifier
+│   │   ├── legal/                               # LegalScreen, PrivacyPolicyScreen, TermsOfServiceScreen
+│   │   ├── notifications/                       # Safety notifications stream & NotificationCenterSheet
+│   │   ├── profile/                             # CaregiverProfileScreen (account, pairing diagnostics, security)
+│   │   ├── sos/                                 # SosController, SosEmergencyScreen, SosHistoryScreen
+│   │   ├── tracking/                            # LiveMapScreen (OSM + gated Google Maps SDK) & telemetry overlay
+│   │   └── vision_assist/                       # Blind-User Vision HUD, VisionAssistController, ObjectRiskTracker,
+│   │                                            # OnDeviceVisionService, GroqVisionService, SpeechGuidanceService
+│   └── shared/
+│       ├── models/                              # CaregiverUser, DeviceState, DeviceConfig, GeofenceZone,
+│       │                                        # SosEvent, GuardianMember, RemoteCommand, LocationPoint, etc.
+│       └── repositories/                        # InMemoryDataStore simulator + Firestore/Firebase repositories
+├── android/
+│   ├── app/build.gradle.kts                     # compileSdk 37, minSdk >= 24, MediaPipe/ARCore deps, release signing
+│   ├── key.properties.example                   # Template for android/key.properties release keystore config
+│   └── app/src/main/
+│       ├── AndroidManifest.xml                  # Permissions, lock-screen SOS intent flags, MAPS_API_KEY meta-data
+│       ├── assets/efficientdet_lite2.tflite     # Bundled MediaPipe EfficientDet-Lite2 on-device detection model
+│       └── kotlin/com/example/smart_navigation/ # MainActivity.kt, OnDeviceVisionPlugin.kt,
+│                                                # MediaPipeObjectDetectorHelper.kt, ArCoreDepthPlugin.kt
+├── firmware/esp32_smart_cane/sketch/
+│   ├── sketch.ino                               # Dual-core FreeRTOS ESP32 firmware (Core 0 Cloud, Core 1 Sensors)
+│   ├── config.h                                 # Verified GPIO pin assignments & timing/filter constants
+│   └── secrets.h.example                        # Template for gitignored secrets.h (Wi-Fi, Firebase, HMAC)
+├── functions/
+│   ├── index.js                                 # ingestTelemetry, ackCommand, onLocationCreated, FCM triggers
+│   ├── geofence_and_hmac.js                     # Pure HMAC-SHA256, replay ID, accuracy-gated geofence math
+│   ├── geofence_and_hmac.test.js                # 13 Node built-in test runner unit tests
+│   └── package.json                             # Node 22 engine + firebase-admin / firebase-functions
+├── firestore.rules                              # Fail-closed RBAC schema & access rules
+├── firestore.indexes.json                       # Composite /commands index + /seenSignatures TTL override
+├── firebase.json                                # Firebase CLI deployment manifest
+├── tool/                                        # run_with_env.ps1, build_apk_with_env.ps1, bump_version.ps1
+├── test/                                        # 256 Flutter tests across 15 suites + audit_regression_test.dart
+├── .env.example                                 # Template for gitignored .env runtime defines
+├── CHANGELOG.md                                 # Release history
+└── README.md                                    # Complete hardware + software documentation (this file)
+```
+
+---
+
+## Hardware Bill of Materials (BOM)
 
 | Component | Exact Model / Specification | Qty | Purpose |
 | :--- | :--- | :---: | :--- |
-| **Microcontroller** | **ESP32 NodeMCU DevKit V1** (30-Pin Type-C, CP2102, `ESP-WROOM-32`) | 1 | Dual-core controller + onboard 2.4 GHz Wi-Fi (hotspot/home Wi-Fi) |
-| **Ultrasonic Distance Sensor** | **HC-SR04** (5V logic, `2 cm – 400 cm` range) | 1 | Forward obstacle sensing (`>= 60 ms` cycle prevents echo crosstalk) |
-| **Voltage Divider Resistors** | **1 kΩ** + **2 kΩ** (for HC-SR04 ECHO line) | 1 set | Safely steps 5V `ECHO` output down to 3.3V on `GPIO18` |
-| **GPS Receiver** | **u-blox NEO-6M** (UART, 9600 baud default, SBAS/GAGAN) | 1 | Outdoor GNSS fixes (`>= 4` satellites, `HDOP <= 4.5`) |
-| **Rain / Puddle Sensor** | **FC-37** Raindrop Sensing Module (3.3V) + LM393 board | 1 | Wet-surface & standing-water detection (`AO` analog + `DO` digital) |
-| **Active Buzzer** | **SFM-27 Active DC Buzzer** | 1 | Audible obstacle/puddle alerts & remote *Find My Cane* tone |
+| **Microcontroller** | **ESP32 NodeMCU DevKit V1** (30-Pin Type-C, CP2102, `ESP-WROOM-32`) | 1 | Dual-core controller + onboard 2.4 GHz Wi-Fi |
+| **Ultrasonic Distance Sensor** | **HC-SR04** (5V logic, `2 cm – 400 cm` range) | 1 | Forward obstacle detection (`70 ms` cycle prevents echo crosstalk) |
+| **Voltage Divider Resistors** | **1 kΩ** (x1) + **2 kΩ** (x1) | 1 set | Steps HC-SR04 5V `ECHO` safely down to ~3.33V for ESP32 `GPIO18` |
+| **GPS Receiver** | **u-blox NEO-6M** (UART, 9600 baud, ceramic patch antenna) | 1 | Outdoor GNSS fixes (`>= 4` satellites, `HDOP <= 4.5`) |
+| **Rain / Puddle Sensor** | **FC-37** Raindrop Plate + LM393 Comparator Module (`3.3V`) | 1 | Wet-surface & puddle detection (`AO` analog + `DO` digital) |
+| **Active Buzzer** | **SFM-27 Active DC Buzzer** | 1 | Audible obstacle/puddle alarm & remote *Find My Cane* chime |
 | **Haptic Motor** | **Flat Coin 3.0V DC Vibration Motor** | 1 | Tactile handle vibration feedback |
-| **Driver Transistors & Diode** | **2N2222 NPN Transistors** (x2), **1 kΩ Base Resistors** (x2), **1N4007 Flyback Diode** (x1) | 1 set | Isolated switching + inductive kickback protection for buzzer & motor |
-| **SOS Momentary Switch** | **PBS-11B** Momentary Push-Button Switch (SPST) | 1 | Physical SOS distress button (active LOW with `INPUT_PULLUP`) |
-| **Power Switch** | **PBS-09-Z** Latching Toggle Switch (SPST) | 1 | Master hardware power ON/OFF in series with 5V input |
-| **Power Source** | **Regulated 5V External USB Powerbank** | 1 | Cane power rail (staggered loads + 160 MHz CPU scaling prevent brownouts) |
-| **Prototyping Board & Wiring** | **MB102 830-Point Breadboard** + Dupont jumper wires + enclosure | 1 set | Breadboard/PCB interconnect |
-
-### Verified ESP32 Pinout (`firmware/esp32_smart_cane/sketch/config.h`)
-
-| Module | Module Pin | ESP32 Pin / Rail | Electrical / Firmware Notes |
-| :--- | :--- | :--- | :--- |
-| **HC-SR04 Ultrasonic** | `VCC` / `GND` | `5V (VIN)` / `GND` | Powered from regulated 5V rail |
-| | `TRIG` | `D5` (`GPIO5`) | Digital Output trigger pulse |
-| | `ECHO` | `D18` (`GPIO18`) | **Must route through `1 kΩ + 2 kΩ` voltage divider (5V -> 3.3V)** |
-| **u-blox NEO-6M GPS** | `VCC` / `GND` | `5V (VIN)` / `GND` | 9600 baud UART (`1024`-byte RX buffer) |
-| | `TX` / `RX` | `RX2` (`GPIO16`) / `TX2` (`GPIO17`) | Hardware `Serial2` |
-| **FC-37 Rain Sensor** | `VCC` / `GND` | `3.3V` / `GND` | 3.3V logic-safe supply |
-| | `AO` / `DO` | `D34` (`GPIO34`) / `D35` (`GPIO35`) | Analog ADC1_CH6 wetness % / digital threshold |
-| **PBS-11B SOS Button** | `+VE` / `-VE` | `D33` (`GPIO33`) / `GND` | `INPUT_PULLUP`, interrupt + debounce trigger |
-| **SFM-27 Buzzer** | `+` / `-` | `D23` (`GPIO23`) via `1 kΩ + 2N2222` | Digital ON/OFF drive; leave `D25` open |
-| **Flat Coin Vibrator** | `+` / `-` | `D26` (`GPIO26`) via `1 kΩ + 2N2222 + 1N4007` | Inductive flyback diode across motor leads |
-| **Status LED** | Anode | `GPIO2` | Onboard blue status LED (Active HIGH) |
-| **PBS-09-Z Power Switch** | `+VE` / `-VE` | Series with **5V USB Powerbank (+)** | Main hardware power cutoff |
+| **Transistor Drivers & Diode** | **2N2222 NPN Transistors** (x2), **1 kΩ Base Resistors** (x2), **1N4007 Flyback Diode** (x1) | 1 set | Low-side switching & inductive flyback protection for buzzer & motor |
+| **SOS Momentary Switch** | **PBS-11B** Momentary Push-Button Switch (SPST) | 1 | Physical SOS trigger (Active LOW via internal `INPUT_PULLUP`) |
+| **Master Power Switch** | **PBS-09-Z** Latching Toggle Switch (SPST) | 1 | Cuts 5V USB power cleanly in series with powerbank |
+| **Power Source** | **Regulated 5V External USB Powerbank** | 1 | Powers ESP32 (`VIN`) & 5V sensors without brownouts |
+| **Wiring & Assembly** | **MB102 830-Point Breadboard** / perfboard + Dupont jumpers | 1 set | Solderless prototyping or cane-mounted enclosure assembly |
 
 ---
 
-## Software, SDKs & Dependencies
+## Pin-to-Pin ESP32 Wiring Guide & Schematics
 
-### Development & Build Tools
+> All GPIO definitions below come directly from [config.h](firmware/esp32_smart_cane/sketch/config.h) and `setup()` in [sketch.ino](firmware/esp32_smart_cane/sketch/sketch.ino).
 
-| Layer | Required Tooling & Versions |
+### 1. Pin-to-Pin Master Connection Table
+
+| Module | Module Pin | ESP32 NodeMCU Pin (`GPIO`) | Firmware Mode (`sketch.ino`) | Exact Wiring / Safety Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Power Rail** | `+5V USB Out` | `VIN` (+5V Breadboard Bus) | `ESP-WROOM-32` @ 160 MHz | Route `+5V` through **PBS-09-Z** toggle switch in series. |
+| **Common Ground** | `USB GND` | `GND` (Common Ground Bus) | Common reference | Tie powerbank, ESP32, sensors, SOS button & emitters together. |
+| **HC-SR04 Ultrasonic** | `VCC` | `+5V Rail` (`VIN`) | — | Needs 5V supply for stable transducer trigger pulses. |
+| | `GND` | `GND Bus` | — | Direct to common ground. |
+| | `TRIG` | `D5` (**GPIO5**) | `OUTPUT` (`LOW` idle) | Direct connection from ESP32 `D5` to HC-SR04 `TRIG`. |
+| | `ECHO` | `D18` (**GPIO18**) | `INPUT_PULLDOWN` | **CRITICAL: Use `1 kΩ + 2 kΩ` divider (see schematic below). NEVER feed 5V directly into GPIO18.** |
+| **u-blox NEO-6M GPS** | `VCC` | `+5V Rail` (`VIN`) | — | Ceramic antenna facing upward (`>= 4` sats outdoors). |
+| | `GND` | `GND Bus` | — | Direct to common ground. |
+| | `TX` | `RX2` (**GPIO16**) | `HardwareSerial(2)` @ 9600 | **Crossover:** GPS `TX` connects to ESP32 `RX2` (`GPIO16`). |
+| | `RX` | `TX2` (**GPIO17**) | `HardwareSerial(2)` @ 9600 | **Crossover:** GPS `RX` connects to ESP32 `TX2` (`GPIO17`). |
+| **FC-37 Rain Sensor** | `Sensor Plate` (2 pins) | `LM393 Board` (2-pin header) | Non-polarized | Connect FC-37 sensing fork to the 2-pin header on the LM393 board. |
+| | `LM393 VCC` | `3V3` (**3.3V Pin**) | — | **Power from `3V3`, NOT `5V`**, so `AO` stays safely `0–3.3V`. |
+| | `LM393 GND` | `GND Bus` | — | Direct to common ground. |
+| | `LM393 AO` | `D34` (**GPIO34** / `ADC1_CH6`) | `INPUT` (analog read) | ADC1 channel works cleanly alongside ESP32 Wi-Fi. |
+| | `LM393 DO` | `D35` (**GPIO35**) | `INPUT` (digital only) | Firmware requires `AO <= 3500` when `DO` triggers to avoid false alarms. |
+| **SFM-27 Active Buzzer** | `Buzzer (+)` | `+5V` (or `3V3`) Rail | — | Driven via low-side **2N2222** NPN switch. **Leave `D25` open/unconnected.** |
+| | `Buzzer (-)` | `2N2222 Collector (C)` | — | `2N2222 Emitter (E)` connects to `GND Bus`. |
+| | `Base Resistor` | `D23` (**GPIO23**) → `1 kΩ` → `2N2222 Base (B)` | `OUTPUT` (Digital ON/OFF) | Protects `GPIO23` and saturates the transistor cleanly. |
+| **3V Coin Vibrator** | `Motor (+)` | `3V3` (**3.3V Pin**) | — | Flat 3.0V coin motor powered from regulated `3V3` rail. |
+| | `Motor (-)` | `2N2222 Collector (C)` | — | `2N2222 Emitter (E)` connects to `GND Bus`. |
+| | `1N4007 Flyback Diode` | Across Motor `(+)` & `(-)` | Flyback clamp | **Silver cathode band → `Motor (+)` / `3V3`**; Anode → `Collector / Motor (-)`. |
+| | `Base Resistor` | `D26` (**GPIO26**) → `1 kΩ` → `2N2222 Base (B)` | `OUTPUT` (Digital ON/OFF) | Protects `GPIO26` while driving motor loads cleanly. |
+| **PBS-11B SOS Button** | `Terminal 1 (+VE)` | `D33` (**GPIO33**) | `INPUT_PULLUP` | Active LOW trigger + `2.5s` boot grace + `~24ms` EMI debounce. |
+| | `Terminal 2 (-VE)` | `GND Bus` | — | Pressing pulls `GPIO33` to `GND` (no external pull-up needed). |
+| **Onboard Status LED** | Internal LED | (**GPIO2**) | `OUTPUT` (`LOW` idle) | Built-in DevKit V1 blue LED flashes on SOS/heartbeats. |
+
+### 2. Schematic Wiring Blocks (Zero-Guesswork Connections)
+
+#### A. Power Supply & Master Toggle Switch
+
+```text
+  [ 5V USB Powerbank (+) ] ────[ PBS-09-Z Toggle Switch ]────┬──> [ ESP32 VIN ]
+                                                             └──> [ +5V Breadboard Bus ]
+
+  [ 5V USB Powerbank (-) ] ──────────────────────────────────┬──> [ ESP32 GND ]
+                                                             └──> [ Common GND Bus ]
+
+  [ ESP32 3V3 Pin ] ────────────────────────────────────────────> [ +3.3V Breadboard Bus ]
+```
+
+#### B. HC-SR04 `ECHO` 5V-to-3.3V Voltage Divider
+
+*(Voltage divider calculation: `V_GPIO18 = 5V * (2 kΩ / (1 kΩ + 2 kΩ)) = 3.33V`)*
+
+```text
+  [ HC-SR04 ECHO ] ────[ 1 kΩ Resistor ]────┬────> [ ESP32 D18 (GPIO18) ]
+                                            │
+                                       [ 2 kΩ Resistor ]
+                                            │
+                                         [ GND Bus ]
+```
+
+#### C. Actuator Low-Side Transistor Drivers (`2N2222` NPN)
+
+*(Looking at the **flat labeled face** of a TO-92 `2N2222` with pins pointing down: Left = Emitter `E`, Middle = Base `B`, Right = Collector `C`; verify against your transistor's exact P2N2222A/2N2222A datasheet.)*
+
+```text
+  Buzzer Driver (GPIO23):
+    [ ESP32 D23 (GPIO23) ] ────[ 1 kΩ ]────(B) 2N2222 (C)────[ Buzzer (-) ]   [ Buzzer (+) ]────[ +5V / 3V3 Rail ]
+                                                 (E)
+                                                  │
+                                              [ GND Bus ]
+
+  Vibration Motor Driver + 1N4007 Flyback (GPIO26):
+                                              ┌────|>|────┐   (1N4007 Diode: Silver Band to +3.3V side!)
+                                              │  Anode->Cat│
+    [ ESP32 D26 (GPIO26) ] ────[ 1 kΩ ]────(B) 2N2222 (C)────[ Motor (-) ]────[ Coin Motor ]────[ +3.3V Bus ]
+                                                 (E)
+                                                  │
+                                              [ GND Bus ]
+```
+
+#### D. GPS UART2 Crossover, FC-37 Rain Sensor & SOS Button
+
+```text
+  NEO-6M GPS:     VCC ──> +5V | GND ──> GND | TX ──> ESP32 RX2 (GPIO16) | RX ──> ESP32 TX2 (GPIO17)
+
+  FC-37 + LM393:  Plate (2-pin) <──> LM393 (2-pin)
+                  LM393 VCC ──> +3.3V | GND ──> GND | AO ──> D34 (GPIO34) | DO ──> D35 (GPIO35)
+
+  PBS-11B SOS:    Pin 1 ──> D33 (GPIO33) | Pin 2 ──> GND Bus
+```
+
+---
+
+## Software, SDKs, Native Assets & Permissions
+
+### Tooling Versions
+
+| Layer | Verified Tooling & Versions |
 | :--- | :--- |
-| **Flutter & Dart** | Flutter SDK `>= 3.44.0` (verified on Flutter `3.47.1`), Dart SDK `^3.12.0` (`pubspec.yaml`, `flutter_lints ^6.0.0`) |
+| **Flutter & Dart** | Flutter SDK `>= 3.44.0` (verified on Flutter `3.47.1`), Dart SDK `^3.12.0` (`flutter_lints ^6.0.0`) |
 | **Android Build Chain** | Android SDK `compileSdk 37`, `minSdk >= 24`, JDK **17**, Gradle **9.3.1**, AGP **9.1.0**, Kotlin **2.4.0** |
-| **ESP32 Firmware** | **Arduino IDE 2.x** (or Arduino CLI) with **ESP32 Arduino Core 3.x** + `TinyGPSPlus` library |
-| **Cloud Backend** | **Node.js 22**, **Firebase CLI** (`firebase-tools`), Firebase project (Auth + Firestore + optional Blaze Functions v2) |
-| **Optional Vision / Maps APIs** | **Groq Cloud API** (`GROQ_API_KEY` for multimodal VLM scenes/OCR/currency/medicine) & **Google Maps / Places SDK** (`GOOGLE_MAPS_API_KEY`; open-source OSM/CARTO fallback works with no Maps key) |
+| **Native ML & Depth** | `com.google.mediapipe:tasks-vision:0.10.35` + pre-bundled `android/app/src/main/assets/efficientdet_lite2.tflite`; optional `com.google.ar:core:1.57.0` (`enableArCoreDepth = false` default); `desugar_jdk_libs:2.1.5` |
+| **ESP32 Firmware** | **Arduino IDE 2.x** + **ESP32 Arduino Core 3.x** (`espressif`) + **`TinyGPSPlus`** library |
+| **Cloud Backend** | **Node.js 22**, **Firebase CLI** (`firebase-tools`), `firebase-admin ^14.5.1`, `firebase-functions ^7.4.0` |
 
-### Flutter Packages (`pubspec.yaml`)
+### Flutter Dependencies (`pubspec.yaml`)
 
 - **State & Navigation:** `flutter_riverpod ^3.4.3`, `go_router ^18.1.2`
 - **Firebase:** `firebase_core ^5.1.0`, `firebase_auth ^7.0.1`, `cloud_firestore ^7.1.0`, `firebase_messaging ^17.0.1`
 - **Maps & Location:** `flutter_map ^8.3.2`, `latlong2 ^0.10.1`, `google_maps_flutter ^2.18.1`, `geolocator ^14.1.2`
-- **Camera, Audio & Alerts:** `camera ^0.12.2`, `flutter_tts ^4.2.5`, `vibration ^3.2.1`, `flutter_local_notifications ^23.0.2`
-- **Storage, Networking & Utilities:** `shared_preferences ^2.3.2`, `http ^1.2.2`, `url_launcher ^6.3.0`, `intl ^0.20.2`, `uuid ^4.5.1`
+- **Camera, Audio & Notifications:** `camera ^0.12.2`, `flutter_tts ^4.2.5`, `vibration ^3.2.1`, `flutter_local_notifications ^23.0.2`
+- **Networking & Storage:** `shared_preferences ^2.3.2`, `http ^1.2.2`, `url_launcher ^6.3.0`, `intl ^0.20.2`, `uuid ^4.5.1`
 
-### Native Android SDKs (`android/app/build.gradle.kts`)
+### Android Permissions (`android/app/src/main/AndroidManifest.xml`)
 
-- **On-Device ML Object Detection:** `com.google.mediapipe:tasks-vision:0.10.35` with bundled `android/app/src/main/assets/efficientdet_lite2.tflite` (`noCompress += "tflite"`)
-- **ARCore Depth (Optional, Disabled by Default):** `com.google.ar:core:1.57.0` (`enableArCoreDepth = false` default in `VisionAssistController`)
-- **Desugaring:** `com.android.tools:desugar_jdk_libs:2.1.5`
-- **Release Shrinking:** R8 minification & resource shrinking (`android/app/proguard-rules.pro`)
-
-### Cloud Functions (`functions/package.json`)
-
-- **Runtime:** Node.js `22`
-- **SDKs:** `firebase-admin ^14.5.1`, `firebase-functions ^7.4.0`
+`INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `POST_NOTIFICATIONS`, `CAMERA`, `VIBRATE`, `WAKE_LOCK`, `USE_FULL_SCREEN_INTENT` (lock-screen SOS), and `RECEIVE_BOOT_COMPLETED`. (`allowBackup="false"`, `usesCleartextTraffic="false"`.)
 
 ---
 
-## Mobile Permissions & Device Requirements
+## Zero-to-Working Setup: Step-by-Step Guide
 
-Configured in `android/app/src/main/AndroidManifest.xml`:
-- **OS Version:** Android 7.0+ (API 24+)
-- **Permissions:** `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `POST_NOTIFICATIONS`, `CAMERA`, `VIBRATE`, `WAKE_LOCK`, `USE_FULL_SCREEN_INTENT` (lock-screen SOS wake-up), `RECEIVE_BOOT_COMPLETED`
-- **Hardware / Intents:** Camera optional (`required="false"`), TTS service query, `tel:` dialer, `https:` / `http:` / `geo:` external navigation intents, `allowBackup="false"`, `usesCleartextTraffic="false"`.
+> **Security Note:** This repository commits **zero** live API keys, Firebase project IDs, Wi-Fi passwords, HMAC secrets, or upload keystores. All tracked config templates use demo placeholders; real credentials stay in gitignored files (`.env`, `secrets.h`, `android/key.properties`).
 
----
+### Step 1 — Clone Repository & Install Flutter Dependencies
 
-## Security & Demo Key Configuration
+```powershell
+git clone https://github.com/asutoshsahu-dev/drishti-smart-navigation.git
+cd drishti-smart-navigation
+flutter pub get
+```
 
-> **Important:** Zero live API keys, Firebase project secrets, Wi-Fi passwords, HMAC secrets, or upload keystores are committed to this repository. Every config file uses safe **demo placeholders**.
+### Step 2 — Quick Option: Test Immediately Without Cloud Setup (`InMemoryDataStore`)
 
-### 1. Mobile App Environment (`.env`)
+If you want to launch the entire mobile UI, simulation dashboard, SOS alerts, geofence editor, and offline Vision AI right away without creating a Firebase project:
 
-Copy `.env.example` to `.env` (gitignored) and paste your own keys (replace the demo placeholders):
+```powershell
+flutter run --dart-define=USE_FIREBASE=false
+```
+
+### Step 3 — Set Up Firebase Backend (Required for Live Hardware & Multi-Guardian Sync)
+
+1. Open the [Firebase Console](https://console.firebase.google.com/) and create a new Firebase project (e.g., `your-drishti-project`).
+2. Under **Build → Authentication → Sign-in method**, enable **Email/Password**.
+3. Under **Build → Firestore Database**, create a Firestore database in production mode.
+4. Register an **Android app** in Firebase with package name **`org.technocrat.drishti`** and copy its Android `apiKey`, `appId`, `messagingSenderId`, `projectId`, and `storageBucket` (or use `flutterfire configure` locally).
+5. Install Firebase CLI (`npm install -g firebase-tools`), log in (`firebase login`), and link your project (`firebase use --add`):
+
+```powershell
+# Deploy fail-closed RBAC rules & composite/TTL indexes (works on BOTH Spark & Blaze)
+firebase deploy --only firestore:rules,firestore:indexes
+```
+
+6. **Choose Spark or Blaze for Cloud Functions:**
+   - **Spark (Free Tier):** Skip `functions` deployment. The ESP32 automatically creates/caches its device Auth session via Identity Toolkit (`FIREBASE_API_KEY`) and opens an approval request in `/authRequests`, which the primary caregiver approves inside **Pair Smart Cane** in the app.
+   - **Blaze (Full HMAC + High-Priority FCM Push Alerts):**
+     ```powershell
+     Push-Location functions
+     npm install
+     Pop-Location
+     firebase deploy --only firestore:rules,firestore:indexes,functions
+     ```
+     Then generate a random **32-byte hex HMAC secret** (`openssl rand -hex 32`) and create this Firestore document manually in Firebase Console:
+     - Path: `deviceSecrets/DRISHTI_101`
+     - Field: `hmacSecret` (string) = `<your-64-char-hex-secret>`
+
+### Step 4 — Configure Mobile App Environment (`.env`)
+
+Copy `.env.example` to gitignored `.env` and fill in your Firebase (and optional Groq Vision / Google Maps) keys:
+
+```powershell
+Copy-Item .env.example .env
+```
 
 ```dotenv
-# Demo placeholders — replace locally in .env (never commit .env)
-GROQ_API_KEY=your_demo_groq_api_key_here
+# Optional AI Cloud Vision (Groq multimodal VLM — scene/OCR/currency/medicine)
+GROQ_API_KEY=your_groq_api_key_here
 GROQ_VISION_MODEL=qwen/qwen3.8-27b
 GROQ_FALLBACK_VISION_MODEL=
-GOOGLE_MAPS_API_KEY=your_demo_google_maps_api_key_here
+
+# Optional Google Maps SDK toggle (leave empty to use free OpenStreetMap/CARTO maps exclusively)
+GOOGLE_MAPS_API_KEY=
 GOOGLE_MAPS_ANDROID_CERT=
+
+# Set true for live Firebase/Firestore, or false for in-memory simulation
 USE_FIREBASE=true
 
-# Optional: supply your Firebase Android app options via --dart-define-from-file=.env
-# (or regenerate lib/firebase_options.dart locally with `flutterfire configure`)
-FIREBASE_API_KEY=your_demo_firebase_api_key_here
+# Required when using live Firebase (unless regenerated locally via `flutterfire configure`)
+FIREBASE_API_KEY=your_android_firebase_api_key
 FIREBASE_APP_ID=1:000000000000:android:0000000000000000
 FIREBASE_MESSAGING_SENDER_ID=000000000000
 FIREBASE_PROJECT_ID=your-firebase-project-id
 FIREBASE_STORAGE_BUCKET=your-firebase-project-id.firebasestorage.app
 ```
 
-> `lib/firebase_options.dart` reads `FIREBASE_*` via compile-time `String.fromEnvironment` with demo defaults (`YOUR_DEMO_FIREBASE_API_KEY`), or you can run `flutterfire configure` locally to populate your Firebase project cleanly.
+> **Note:** [lib/firebase_options.dart](lib/firebase_options.dart) reads `FIREBASE_*` via `String.fromEnvironment`, and [android/app/build.gradle.kts](android/app/build.gradle.kts) reads `GOOGLE_MAPS_API_KEY` automatically from `.env` (via `--dart-define-from-file=.env` in `tool/run_with_env.ps1` and `tool/build_apk_with_env.ps1`). When `GOOGLE_MAPS_API_KEY` is blank, LiveMap safely hides the Google Maps SDK switch and uses OpenStreetMap/CARTO with zero billing setup.
 
-### 2. ESP32 Firmware Secrets (`secrets.h`)
+### Step 5 — Configure & Flash ESP32 Firmware (`secrets.h` + Arduino IDE)
 
-Copy `firmware/esp32_smart_cane/sketch/secrets.h.example` to `firmware/esp32_smart_cane/sketch/secrets.h` (gitignored):
+1. In **Arduino IDE 2.x**:
+   - Install **esp32** board package by **Espressif Systems** (`Core 3.x`) via **Tools → Board → Boards Manager**.
+   - Install **TinyGPSPlus** by Mikal Hart via **Tools → Manage Libraries**.
+2. Create gitignored `firmware/esp32_smart_cane/sketch/secrets.h` from `secrets.h.example`:
+   ```powershell
+   Copy-Item firmware\esp32_smart_cane\sketch\secrets.h.example firmware\esp32_smart_cane\sketch\secrets.h
+   ```
+3. Fill in your `secrets.h`:
+   ```cpp
+   #define WIFI_SSID           "YOUR_HOTSPOT_OR_WIFI_SSID"
+   #define WIFI_PASSWORD       "YOUR_WIFI_PASSWORD"
+   #define FIREBASE_PROJECT_ID "your-firebase-project-id"
+   #define FIREBASE_API_KEY    "YOUR_FIREBASE_WEB_API_KEY"
+   #define DEVICE_ID           "DRISHTI_101"
+   #define DEVICE_PAIRING_PIN  "2025" // Customize per unit before field deployment
 
-```cpp
-#define WIFI_SSID           "YOUR_HOTSPOT_OR_WIFI_SSID"
-#define WIFI_PASSWORD       "YOUR_WIFI_PASSWORD"
-#define FIREBASE_PROJECT_ID "your-firebase-project-id"
-#define FIREBASE_API_KEY    "YOUR_DEMO_FIREBASE_WEB_API_KEY"
-#define DEVICE_ID           "DRISHTI_101"
-#define DEVICE_PAIRING_PIN  "2025" // Change per device before field use
+   // Leave all 3 empty "" for Spark Mode; fill all 3 if using Blaze HMAC Cloud Functions:
+   #define CLOUD_FUNCTION_INGEST_URL "https://us-central1-your-firebase-project-id.cloudfunctions.net/ingestTelemetry"
+   #define CLOUD_FUNCTION_ACK_URL    "https://us-central1-your-firebase-project-id.cloudfunctions.net/ackCommand"
+   #define DEVICE_HMAC_SECRET        ""
+   ```
+4. Connect ESP32 via USB-C, select Board **ESP32 Dev Module**, upload `firmware/esp32_smart_cane/sketch/sketch.ino`, and open Serial Monitor at **115200 baud**. You should see Wi-Fi connect and clean telemetry syncs (`HTTP 200`).
 
-// Blaze HMAC Cloud Functions (leave blank to use Spark-plan Firebase Auth REST fallback)
-#define CLOUD_FUNCTION_INGEST_URL "https://us-central1-your-firebase-project-id.cloudfunctions.net/ingestTelemetry"
-#define CLOUD_FUNCTION_ACK_URL    "https://us-central1-your-firebase-project-id.cloudfunctions.net/ackCommand"
-#define DEVICE_HMAC_SECRET        ""
-```
+### Step 6 — Android Release Signing (Only Needed for Play Store / Signed Release APKs)
 
-### 3. Android Release Signing (`android/key.properties`)
+Copy `android/key.properties.example` to gitignored `android/key.properties` and point to your upload `.jks` keystore (`.\tool\build_apk_with_env.ps1 --release`), or pass `-PallowDebugReleaseSigning=true` for local unsigned-style release testing.
 
-Copy `android/key.properties.example` to `android/key.properties` (gitignored) with your upload keystore credentials before building a signed release APK/AAB:
-
-```properties
-storePassword=CHANGE_ME
-keyPassword=CHANGE_ME
-keyAlias=upload
-storeFile=../app/upload-keystore.jks
-```
-
-*(For local unsigned-style release testing only, Gradle accepts `-PallowDebugReleaseSigning=true`.)*
-
----
-
-## Setup, Build, Flash & Deploy
-
-### 1. Flutter App
+### Step 7 — Run & Build the Flutter Android App
 
 ```powershell
-# Install dependencies
-flutter pub get
-
-# Copy demo env config and run app with compile-time env defines
-Copy-Item .env.example .env
+# Run on connected Android device/emulator with .env defines loaded
 .\tool\run_with_env.ps1
 
-# Build release APK (requires android/key.properties or -PallowDebugReleaseSigning=true)
+# Build debug APK
+flutter build apk --debug --dart-define-from-file=.env
+
+# Build release APK
 .\tool\build_apk_with_env.ps1 --release
 ```
 
-To run without live Firebase using the built-in `InMemoryDataStore` simulation:
+---
 
-```powershell
-flutter run --dart-define=USE_FIREBASE=false
-```
+## First Boot, Pairing & End-to-End Walkthrough
 
-### 2. ESP32 Smart Cane Firmware
-
-1. Open `firmware/esp32_smart_cane/sketch/sketch.ino` in **Arduino IDE** (ESP32 Arduino Core 3.x).
-2. Install the **TinyGPSPlus** library via Library Manager.
-3. Copy `secrets.h.example` -> `secrets.h` and fill in Wi-Fi + Firebase / HMAC details.
-4. Select board **ESP32 Dev Module** and upload via USB-C (115200 baud serial monitor).
-
-### 3. Firebase Backend & Cloud Functions
-
-```powershell
-Push-Location functions
-npm install
-Pop-Location
-
-# Deploy Firestore security rules, TTL/composite indexes, and Cloud Functions
-firebase deploy --only firestore:rules,firestore:indexes,functions
-```
+1. **Create Caregiver Account:** Open Drishti → **Register** (choose **Caregiver** or **Blind User** role).
+2. **Pair Cane (`DRISHTI_101`):** Go to **Pair Smart Cane** → enter Device ID `DRISHTI_101` and PIN `2025` (matching `secrets.h`).
+3. **Approve Spark Hardware Auth (Spark Mode only):** When the powered-on ESP32 first connects to Wi-Fi, an authorization card appears on **Pair Smart Cane** (`/authRequests`) — tap **Approve** to grant the cane write access to `/devices/DRISHTI_101`. *(Blaze HMAC devices authenticate automatically via `/deviceSecrets/DRISHTI_101`.)*
+4. **Verify Live Telemetry & Remote Control:** Check the **Dashboard** for **ONLINE** badge, obstacle cm reading, rain moisture %, and toggle **Find My Cane** (buzzer) or **Vibration Motor**.
+5. **Configure Safe Zone:** Open **Geofencing** → search or drag pin to home → set radius (meters) → **Save**. Alerts require `<= 25m` GPS accuracy and 2 consecutive outside fixes (`+30m` hysteresis).
+6. **Add Family Guardians:** Open **Guardian Circle** → enter another registered caregiver's **4-digit Guardian Code** and role (`Primary`, `Secondary`, or `Emergency Only`).
+7. **Test Emergency SOS:** Hold the physical **PBS-11B** button on the cane (`D33`) — guardians see the full-screen SOS alert and can tap **ACCEPT SOS (I AM RESPONDING)** or **MARK SAFE**.
 
 ---
 
-## Verification & Tests
+## Verification, Automated Tests & Troubleshooting
 
-Run all project verification checks locally:
+### Run All Verification Checks Locally
 
 ```powershell
-# Dart & Flutter static analysis
+# 1. Dart & Flutter static analysis (0 issues expected)
 flutter analyze --no-pub
 
-# Flutter unit and widget test suite (256 tests)
+# 2. Full Flutter unit, widget & regression test suite (256 tests)
 flutter test --no-pub -r compact
 
-# Cloud Functions HMAC & geofence unit tests (13 tests)
+# 3. Cloud Functions HMAC & geofence unit tests (13 tests)
 Push-Location functions
 node --test geofence_and_hmac.test.js
 Pop-Location
 
-# Android debug APK compilation
+# 4. Android debug APK compilation check
 flutter build apk --debug
 ```
+
+### Quick Hardware & App Troubleshooting
+
+- **Ultrasonic stuck at `0 cm` / `999 cm`:** Confirm `5V` on `HC-SR04 VCC`, check common `GND`, and verify the `ECHO → 1 kΩ → GPIO18 → 2 kΩ → GND` voltage divider hasn't loosened on the breadboard.
+- **No GPS fix inside room:** `NEO-6M` ceramic patch antennas require an unobstructed outdoor sky view (`>= 4` satellites, `HDOP <= 4.5`); cold-start lock takes 30–90 seconds outdoors. Verify **TX↔RX crossover** (`NEO-6M TX → GPIO16`, `NEO-6M RX → GPIO17`).
+- **False water alarms while dry:** Power FC-37 **LM393 VCC from `3.3V`**, not `5V`, and turn the blue potentiometer until the digital threshold LED turns off when dry (`AO` stays high near `3.3V`).
+- **Google Maps SDK toggle missing in Live Map:** Intentional when `GOOGLE_MAPS_API_KEY` is blank in `.env` — OpenStreetMap/CARTO works automatically without billing keys.
 
 ---
 
 ## Disclaimer
 
-Drishti Smart Navigation Cane is an assistive mobility prototype and does **not** replace a traditional white cane, certified orientation-and-mobility training, medical advice, or official emergency services.
+Drishti Smart Navigation Cane (`DRISHTI_101`) is an assistive mobility prototype and does **not** replace a traditional white cane, certified orientation-and-mobility training, medical advice, or official emergency services.
