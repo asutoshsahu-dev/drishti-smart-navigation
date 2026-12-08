@@ -1,5 +1,11 @@
 # Drishti Smart Navigation Cane (`DRISHTI_101`) — `v1.5.20+38`
 
+[![CI](https://github.com/asutoshsahu-dev/drishti-smart-navigation/actions/workflows/ci.yml/badge.svg)](https://github.com/asutoshsahu-dev/drishti-smart-navigation/actions/workflows/ci.yml)
+[![Flutter Tests](https://img.shields.io/badge/Flutter%20Tests-256%20passing-15803D)](#verification-automated-tests--troubleshooting)
+[![Cloud Functions Tests](https://img.shields.io/badge/Node%20Tests-13%20passing-15803D)](#verification-automated-tests--troubleshooting)
+[![Platform](https://img.shields.io/badge/Platform-Android%20API%2024%2B-2563EB)](#software-sdks-native-assets--permissions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 > End-to-end assistive mobility, live GPS tracking, safe-zone geofencing, emergency SOS dispatch, and bilingual (English / Hindi) AI Vision ecosystem pairing an **ESP32 Smart Cane** with a **Flutter Android App** and **Firebase Cloud Backend**.
 
 *(Platform support: engineered and built for **Android** API 24+ right now; no iOS or Web targets are configured.)*
@@ -9,51 +15,61 @@
 ## Table of Contents
 
 1. [System Architecture & Operating Modes](#system-architecture--operating-modes)
-2. [Recent Updates (`v1.5.19+37` – `v1.5.20+38`)](#recent-updates-v151937--v152038)
-3. [Complete Repository Map](#complete-repository-map)
-4. [Hardware Bill of Materials (BOM)](#hardware-bill-of-materials-bom)
-5. [Pin-to-Pin ESP32 Wiring Guide & Schematics](#pin-to-pin-esp32-wiring-guide--schematics)
-6. [Software, SDKs, Native Assets & Permissions](#software-sdks-native-assets--permissions)
-7. [Zero-to-Working Setup: Step-by-Step Guide](#zero-to-working-setup-step-by-step-guide)
-8. [First Boot, Pairing & End-to-End Walkthrough](#first-boot-pairing--end-to-end-walkthrough)
-9. [Verification, Automated Tests & Troubleshooting](#verification-automated-tests--troubleshooting)
-10. [Disclaimer](#disclaimer)
+2. [Engineering Trade-offs & Design Decisions](#engineering-trade-offs--design-decisions)
+3. [Recent Updates (`v1.5.19+37` – `v1.5.20+38`)](#recent-updates-v151937--v152038)
+4. [Complete Repository Map](#complete-repository-map)
+5. [Hardware Bill of Materials (BOM)](#hardware-bill-of-materials-bom)
+6. [Pin-to-Pin ESP32 Wiring Guide & Schematics](#pin-to-pin-esp32-wiring-guide--schematics)
+7. [Software, SDKs, Native Assets & Permissions](#software-sdks-native-assets--permissions)
+8. [Zero-to-Working Setup: Step-by-Step Guide](#zero-to-working-setup-step-by-step-guide)
+9. [First Boot, Pairing & End-to-End Walkthrough](#first-boot-pairing--end-to-end-walkthrough)
+10. [Verification, Automated Tests & Troubleshooting](#verification-automated-tests--troubleshooting)
+11. [Known Limitations, Roadmap & Security Policy](#known-limitations-roadmap--security-policy)
+12. [Disclaimer](#disclaimer)
 
 ---
 
 ## System Architecture & Operating Modes
 
-```text
-+-----------------------------------------------------------------------------+
-|                    PHYSICAL SMART CANE (ESP32 Firmware)                     |
-|                                                                             |
-|  Core 1 (Real-Time Loop): HC-SR04 Ultrasonic (GPIO5/18), FC-37 Rain (34/35) |
-|                           PBS-11B SOS Button (GPIO33), SFM-27 Buzzer (23),  |
-|                           Coin Vibrator Motor (GPIO26), Status LED (GPIO2)  |
-|  Core 0 (Async Cloud):    u-blox NEO-6M GPS UART2 (GPIO16/17), 12-Slot      |
-|                           Offline Event Queue, Warm TLS, Wi-Fi / Hotspot    |
-+--------------------------------------+--------------------------------------+
-                                       | HTTPS / TLS 1.2+ (HMAC or Auth REST)
-                                       v
-+-----------------------------------------------------------------------------+
-|                        FIREBASE & CLOUD FUNCTIONS                           |
-|                                                                             |
-|  - Cloud Firestore + Fail-Closed RBAC (`firestore.rules` & indexes)         |
-|  - Firebase Auth (Caregiver email/password + per-device Spark authRequests) |
-|  - Cloud Functions v2 (`ingestTelemetry`, `ackCommand`, server geofencing,  |
-|    `onDeviceEventCreated` / `onGuardianInviteCreated` FCM push wake-ups)    |
-+--------------------------------------+--------------------------------------+
-                                       | Realtime Streams + FCM Data Messages
-                                       v
-+-----------------------------------------------------------------------------+
-|                   DRISHTI FLUTTER APP (Android / Riverpod 3)                |
-|                                                                             |
-|  - Caregiver Dashboard, Diagnostics, Offline-Queued Remote Config & Buzzer  |
-|  - Guardian Circle (4-digit invite codes + role-based Primary/Secondary/SOS)|
-|  - Live GPS Map (`flutter_map` OSM/CARTO + optional Google Maps SDK)        |
-|  - Geofence Engine (<= 25m accuracy gate, 30m hysteresis, 2-fix confirm)    |
-|  - Full-Screen SOS Hub + Bilingual (EN / HI) Vision Assist (TFLite + Groq)  |
-+-----------------------------------------------------------------------------+
+```mermaid
+flowchart LR
+    subgraph Hardware["Physical Smart Cane (ESP32 FreeRTOS)"]
+        Core1["Core 1: Real-Time Loop (70ms HC-SR04, FC-37, SOS D33, Buzzer D23, Vibrator D26)"]
+        Core0["Core 0: Network Engine (NEO-6M GPS UART2, 12-Slot FIFO Queue, Warm TLS)"]
+        Core1 --> Core0
+    end
+
+    subgraph Cloud["Firebase & Cloud Functions v2"]
+        Ingest["ingestTelemetry & ackCommand (HMAC-SHA256 + Replay TTL)"]
+        DB["Cloud Firestore (Fail-Closed RBAC + Composite Indexes)"]
+        Triggers["onLocationCreated Geofence & FCM High-Priority Dispatch"]
+        Ingest --> DB --> Triggers
+    end
+
+    subgraph Mobile["Drishti Android App (Flutter + Riverpod 3)"]
+        Guard["Caregiver App (Live Map, Geofence Hysteresis, Guardian SOS Hub)"]
+        Vision["Blind-User Assistive Vision (MediaPipe TFLite + Groq VLM + CircuitBreaker)"]
+    end
+
+    Core0 -->|"HTTPS TLS 1.2+ (HMAC or Spark JWT)"| Ingest
+    Triggers -->|"Realtime Streams & Data-Only FCM"| Guard
+    Guard -->|"Pending Commands (/commands)"| Ingest
+```
+
+```mermaid
+sequenceDiagram
+    participant Cane as ESP32 Smart Cane
+    participant Fn as Cloud Functions / Firestore
+    participant App as Guardian App (FCM & UI)
+
+    Cane->>Cane: SOS pressed on GPIO33 (2.5s grace + 24ms EMI debounce)
+    Cane->>Fn: POST ingestTelemetry (HMAC-SHA256 + X-Timestamp + X-Signature)
+    Fn->>Fn: Verify HMAC, check /seenSignatures replay token & write SOS event
+    Fn-->>App: Data-only high-priority FCM wake-up + Firestore stream
+    App->>App: Trigger lock-screen SOS alert, TTS & vibration loop
+    App->>Fn: Guardian accepts SOS -> write GUARDIAN_RESPONDING command
+    Fn-->>Cane: Return pending command on next telemetry poll
+    Cane->>Fn: Execute cue & POST ackCommand -> COMPLETED
 ```
 
 ### Choose Your Cloud Backend Tier
@@ -63,6 +79,18 @@
 | **How ESP32 uploads data** | Per-device Firebase Auth account cached in NVS (`deviceAuthUid`), approved once in the app via `/authRequests`, writing over Firestore REST. | Signs JSON payloads with **HMAC-SHA256** (`X-Device-Id`, `X-Timestamp`, `X-Signature`) to `ingestTelemetry` & `ackCommand`. |
 | **Replay protection & geofence** | Geofence evaluated cleanly in the caregiver Flutter app (`GeofenceEngineNotifier`). | Authoritative server-side geofencing (`onLocationCreated`) + single-use replay tokens (`/seenSignatures` with TTL). |
 | **SOS push alerts** | Foreground/local alerts + Firestore realtime listeners in app. | High-priority data-only FCM Android background/lock-screen wake-ups (`onDeviceEventCreated`). |
+
+---
+
+## Engineering Trade-offs & Design Decisions
+
+| Subsystem | Design Choice | Rejected Alternative | Verified Constraint / Guardrail |
+| :--- | :--- | :--- | :--- |
+| **Firmware Concurrency** | Pin deterministic sensor/actuator loop to FreeRTOS `Core 1`; run Wi-Fi/TLS/GPS sync asynchronously on `Core 0`. | Single-loop synchronous `HTTPClient` calls in Arduino `loop()`. | `70 ms` ultrasonic cycle (`>= 60 ms` crosstalk floor) stays responsive even during DNS/TLS stalls; bounded `12`-event FIFO offline queue. |
+| **Geofence Evaluation** | Accuracy-filtered (`<= 25 m`), hysteresis-buffered (`+30 m`), `2`-fix deduplicated state machine (`GeofenceEngineNotifier` + `onLocationCreated`). | Instant alert on first single coordinate outside radius. | Prevents urban GPS drift & Firestore cache-to-server snapshot replays from triggering false boundary exit alarms. |
+| **Device Auth & Cloud Tier** | Dual-path HTTPS: HMAC-SHA256 Cloud Functions primary + NVS self-provisioned Firebase JWT REST fallback (`authRequests`). | Hardcoding Firestore admin keys on hardware or requiring Blaze billing upfront. | Replay protection via `-300s..+60s` clock skew bounds & 10-minute `/seenSignatures` TTL; zero unauthenticated Firestore rules. |
+| **Assistive Vision AI** | Hybrid on-device MediaPipe `EfficientDet-Lite2` + optional Groq Cloud VLM wrapped in `CircuitBreaker`. | Cloud-only image inference requiring constant cellular connectivity. | Sub-second local obstacle hazards work offline/in tunnels; Groq outages/429s trip fallback cleanly without blocking TTS. |
+| **Mapping Stack** | Open-source `flutter_map` (OSM/CARTO) default + build-time gated Google Maps SDK switch (`EnvConfig.googleMapsApiKey`). | Mandatory `google_maps_flutter` widget failing with blank map when key is unset. | Functional tracking/geofence UI out of the box with zero billing setup; native SDK toggle hidden safely unless configured. |
 
 ---
 
@@ -439,6 +467,15 @@ flutter build apk --debug
 - **No GPS fix inside room:** `NEO-6M` ceramic patch antennas require an unobstructed outdoor sky view (`>= 4` satellites, `HDOP <= 4.5`); cold-start lock takes 30–90 seconds outdoors. Verify **TX↔RX crossover** (`NEO-6M TX → GPIO16`, `NEO-6M RX → GPIO17`).
 - **False water alarms while dry:** Power FC-37 **LM393 VCC from `3.3V`**, not `5V`, and turn the blue potentiometer until the digital threshold LED turns off when dry (`AO` stays high near `3.3V`).
 - **Google Maps SDK toggle missing in Live Map:** Intentional when `GOOGLE_MAPS_API_KEY` is blank in `.env` — OpenStreetMap/CARTO works automatically without billing keys.
+
+---
+
+## Known Limitations, Roadmap & Security Policy
+
+- **Single-File Modularization Debt:** `firmware/esp32_smart_cane/sketch/sketch.ino` (~2,820 LOC) and `lib/features/geofence/presentation/geofence_screen.dart` (~2,355 LOC, currently hosting both map UI and Nominatim/Google reverse-geocoding helpers) are candidates for decomposition into isolated C++ modules (`sensors/`, `network/`) and a dedicated `GeocodingRepository` for unit testing without mounting widget trees.
+- **Verification Scope Boundaries:** All `256` Flutter tests and `13` Cloud Functions tests run deterministically in CI against `InMemoryDataStore` and mocked network channels; end-to-end Firebase Auth/FCM multi-device push latency and physical cane field power budgets require on-device staging benchmarks.
+- **Platform Scope & Tooling:** Currently Android-focused (API 24+); iOS and Web runners are unconfigured. Downstream Gradle debug builds emit upstream Flutter Kotlin Gradle Plugin (`KGP`) deprecation warnings for `firebase_auth`, `firebase_core`, and `flutter_tts`.
+- **Security & Licensing:** Security architecture, threat boundaries, and vulnerability reporting instructions live in [SECURITY.md](SECURITY.md). Licensed under the [MIT License](LICENSE).
 
 ---
 
