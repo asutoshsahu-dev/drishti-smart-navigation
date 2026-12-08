@@ -1,0 +1,784 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: /users/{userId}
+// Document ID: Firebase Auth UID
+// Fields:
+//   - uid: string (required, immutable, matches request.auth.uid)
+//   - email: string (required, valid email, max 100 chars)
+//   - displayName: string (required, 1-100 chars)
+//   - phoneNumber: string (optional, 0-25 chars)
+//   - pairedDeviceIds: list of strings (optional, max 20 items, device IDs)
+//   - role: string (required, enum: 'PRIMARY', 'SECONDARY')
+//   - userRole: string (required, enum: 'CAREGIVER', 'BLINDUSER', 'BLIND_USER')
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
+// Collection: /devices/{deviceId}
+// Document ID: Cane deviceId
+// Fields:
+//   - deviceId: string (optional, immutable, max 50 chars)
+//   - ownerUid: string (optional, caregiver UID who claimed cane)
+//   - deviceStatus: string (optional, enum: 'ONLINE', 'STALE', 'OFFLINE')
+//   - firmwareVersion: string (optional, max 30 chars)
+//   - lastHeartbeatAt: timestamp (optional)
+//   - lastLocationAt: timestamp (optional)
+//   - connectivityType: string (optional, max 30 chars)
+//   - signalStrengthDbm: int (optional, -150 to 50 dBm)
+//   - activeConfigVersion: int (optional, >= 0)
+//   - waterDetected: bool (optional)
+//   - waterSensorValue: int (optional, 0-100)
+//   - waterSensorStatus: string (optional, max 30 chars)
+//   - lastWaterDetectedAt: timestamp (optional)
+//   - uptimeSeconds: int (optional, >= 0)
+//
+// Subcollections under /devices/{deviceId}:
+//   - /locations/{locationId}: Real-time GPS points (immutable historical log)
+//   - /commands/{commandId}: Remote buzzer/sync commands sent to cane
+//   - /config/{configId}: Cane hardware sensitivity and feedback config
+//   - /geofence/{zoneId}: Safe zone geofence definition
+//   - /events/{eventId}: SOS triggers, boundary exit/entry events
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Global Default Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return field in request.resource.data &&
+             request.resource.data[field] is string &&
+             request.resource.data[field].size() >= minLen &&
+             request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] == null ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Helper to evaluate device ownership / authorized guardian circle across pairing lifecycle
+    function isDeviceOwner(deviceId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/devices/$(deviceId)) && (
+          (
+            'ownerUid' in get(/databases/$(database)/documents/devices/$(deviceId)).data &&
+            get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid == request.auth.uid
+          ) ||
+          (
+            'deviceAuthUid' in get(/databases/$(database)/documents/devices/$(deviceId)).data &&
+            get(/databases/$(database)/documents/devices/$(deviceId)).data.deviceAuthUid == request.auth.uid
+          ) ||
+          (
+            'authorizedUids' in get(/databases/$(database)/documents/devices/$(deviceId)).data &&
+            get(/databases/$(database)/documents/devices/$(deviceId)).data.authorizedUids is list &&
+            request.auth.uid in get(/databases/$(database)/documents/devices/$(deviceId)).data.authorizedUids
+          )
+        );
+    }
+
+    // Strict check: only the primary owner (never secondary guardians or hardware)
+    function isDevicePrimaryOwner(deviceId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/devices/$(deviceId)) &&
+        'ownerUid' in get(/databases/$(database)/documents/devices/$(deviceId)).data &&
+        get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isDevicePrimaryOwnerAfter(deviceId) {
+      return isAuthenticated() &&
+        existsAfter(/databases/$(database)/documents/devices/$(deviceId)) &&
+        'ownerUid' in getAfter(/databases/$(database)/documents/devices/$(deviceId)).data &&
+        getAfter(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isDeviceHardware(deviceId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/devices/$(deviceId)) &&
+        'deviceAuthUid' in get(/databases/$(database)/documents/devices/$(deviceId)).data &&
+        get(/databases/$(database)/documents/devices/$(deviceId)).data.deviceAuthUid == request.auth.uid;
+    }
+
+    function isAuthorizedGuardian(deviceId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/devices/$(deviceId)) && (
+          (
+            'ownerUid' in get(/databases/$(database)/documents/devices/$(deviceId)).data &&
+            get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid == request.auth.uid
+          ) ||
+          (
+            'authorizedUids' in get(/databases/$(database)/documents/devices/$(deviceId)).data &&
+            get(/databases/$(database)/documents/devices/$(deviceId)).data.authorizedUids is list &&
+            request.auth.uid in get(/databases/$(database)/documents/devices/$(deviceId)).data.authorizedUids
+          )
+        );
+    }
+
+    function canManageDeviceSettings(deviceId) {
+      return isDevicePrimaryOwner(deviceId) || (
+        isAuthorizedGuardian(deviceId) &&
+        exists(/databases/$(database)/documents/devices/$(deviceId)/guardians/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/devices/$(deviceId)/guardians/$(request.auth.uid)).data.role != 'emergencyOnly' &&
+        (
+          !('canManageSettings' in get(/databases/$(database)/documents/devices/$(deviceId)/guardians/$(request.auth.uid)).data) ||
+          get(/databases/$(database)/documents/devices/$(deviceId)/guardians/$(request.auth.uid)).data.canManageSettings == true
+        )
+      );
+    }
+
+    function hasValidInitialAuthorizedUids(data) {
+      return !('authorizedUids' in data) || (
+        data.authorizedUids is list &&
+        data.authorizedUids.size() <= 1 &&
+        (data.authorizedUids.size() == 0 || data.authorizedUids[0] == request.auth.uid)
+      );
+    }
+
+    function isRemovingOnlySelfFromAuthorizedUids() {
+      return !('authorizedUids' in request.resource.data.diff(resource.data).affectedKeys()) || (
+        'authorizedUids' in resource.data &&
+        resource.data.authorizedUids is list &&
+        request.resource.data.authorizedUids is list &&
+        request.resource.data.authorizedUids.size() + 1 == resource.data.authorizedUids.size() &&
+        resource.data.authorizedUids.hasAll(request.resource.data.authorizedUids) &&
+        (request.auth.uid in resource.data.authorizedUids) &&
+        !(request.auth.uid in request.resource.data.authorizedUids)
+      );
+    }
+
+    function isValidGuardianMember(data) {
+      return data.keys().hasOnly([
+          'id', 'name', 'relationship', 'phone', 'email',
+          'role', 'status', 'isPrimary', 'joinedAt',
+          'canManageSettings', 'canViewLiveLocation'
+        ]) &&
+        data.keys().hasAll(['id', 'name', 'role', 'status']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 100 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        (!('relationship' in data) || (data.relationship is string && data.relationship.size() <= 60)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        data.role in ['primary', 'secondary', 'emergencyOnly'] &&
+        data.status in ['active', 'invited', 'inactive'] &&
+        (!('isPrimary' in data) || data.isPrimary is bool) &&
+        (!('joinedAt' in data) || data.joinedAt is string) &&
+        (!('canManageSettings' in data) || data.canManageSettings is bool) &&
+        (!('canViewLiveLocation' in data) || data.canViewLiveLocation is bool);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidStringIdSlot(items, idx, maxLen) {
+      return items.size() <= idx ||
+        (items[idx] is string && items[idx].size() >= 1 && items[idx].size() <= maxLen);
+    }
+
+    function isValidStringIdList(items, maxCount, maxLen) {
+      return items is list &&
+        items.size() <= maxCount &&
+        isValidStringIdSlot(items, 0, maxLen) &&
+        isValidStringIdSlot(items, 1, maxLen) &&
+        isValidStringIdSlot(items, 2, maxLen) &&
+        isValidStringIdSlot(items, 3, maxLen) &&
+        isValidStringIdSlot(items, 4, maxLen) &&
+        isValidStringIdSlot(items, 5, maxLen) &&
+        isValidStringIdSlot(items, 6, maxLen) &&
+        isValidStringIdSlot(items, 7, maxLen) &&
+        isValidStringIdSlot(items, 8, maxLen) &&
+        isValidStringIdSlot(items, 9, maxLen);
+    }
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'email', 'displayName', 'phoneNumber', 'guardianCode',
+          'pairedDeviceIds', 'role', 'userRole', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['uid', 'email', 'displayName', 'role', 'userRole', 'createdAt', 'updatedAt']) &&
+        data.uid == request.auth.uid &&
+        validStringLength('email', 3, 100) &&
+        isValidEmail(data.email) &&
+        validStringLength('displayName', 1, 100) &&
+        isValidOptionalString('phoneNumber', 0, 25) &&
+        isValidOptionalString('guardianCode', 0, 10) &&
+        data.role in ['PRIMARY', 'SECONDARY'] &&
+        data.userRole in ['CAREGIVER', 'BLINDUSER', 'BLIND_USER'] &&
+        (!('pairedDeviceIds' in data) || isValidStringIdList(data.pairedDeviceIds, 20, 50)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserUpdateFields(affected, allowedKeys) {
+      return request.resource.data.diff(resource.data).addedKeys().hasOnly(allowedKeys) &&
+        request.resource.data.diff(resource.data).changedKeys().hasOnly(allowedKeys) &&
+        (!('uid' in resource.data) || !('uid' in affected) || request.resource.data.uid == resource.data.uid) &&
+        (!('createdAt' in resource.data) || !('createdAt' in affected) || request.resource.data.createdAt == resource.data.createdAt) &&
+        (!('uid' in affected) || request.resource.data.uid == request.auth.uid) &&
+        (!('email' in affected) || (request.resource.data.email is string && request.resource.data.email.size() >= 3 && request.resource.data.email.size() <= 100 && isValidEmail(request.resource.data.email))) &&
+        (!('displayName' in affected) || (request.resource.data.displayName is string && request.resource.data.displayName.size() >= 1 && request.resource.data.displayName.size() <= 100)) &&
+        (!('phoneNumber' in affected) || isValidOptionalString('phoneNumber', 0, 25)) &&
+        (!('guardianCode' in affected) || isValidOptionalString('guardianCode', 0, 10)) &&
+        (!('role' in affected) || request.resource.data.role in ['PRIMARY', 'SECONDARY']) &&
+        (!('userRole' in affected) || request.resource.data.userRole in ['CAREGIVER', 'BLINDUSER', 'BLIND_USER']) &&
+        (!('pairedDeviceIds' in affected) || isValidStringIdList(request.resource.data.pairedDeviceIds, 20, 50)) &&
+        (!('updatedAt' in affected) || request.resource.data.updatedAt is timestamp);
+    }
+
+    function isValidUserUpdate() {
+      return isValidUserUpdateFields(
+        request.resource.data.diff(resource.data).affectedKeys(),
+        [
+          'uid', 'email', 'displayName', 'phoneNumber', 'guardianCode',
+          'pairedDeviceIds', 'role', 'userRole', 'createdAt', 'updatedAt'
+        ]
+      );
+    }
+
+    function isValidDeviceStateFields(data) {
+      return (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 50)) &&
+        (!('ownerUid' in data) || data.ownerUid == null || (data.ownerUid is string && data.ownerUid.size() <= 100)) &&
+        (!('deviceAuthUid' in data) || data.deviceAuthUid == null || (data.deviceAuthUid is string && data.deviceAuthUid.size() <= 100)) &&
+        (!('authorizedUids' in data) || isValidStringIdList(data.authorizedUids, 20, 100)) &&
+        (!('deviceStatus' in data) || data.deviceStatus in ['ONLINE', 'STALE', 'OFFLINE']) &&
+        (!('firmwareVersion' in data) || (data.firmwareVersion is string && data.firmwareVersion.size() <= 30)) &&
+        (!('lastHeartbeatAt' in data) || data.lastHeartbeatAt is timestamp) &&
+        (!('lastLocationAt' in data) || data.lastLocationAt == null || data.lastLocationAt is timestamp) &&
+        (!('connectivityType' in data) || (data.connectivityType is string && data.connectivityType.size() <= 30)) &&
+        (!('signalStrengthDbm' in data) || data.signalStrengthDbm == null || (data.signalStrengthDbm is int && data.signalStrengthDbm >= -150 && data.signalStrengthDbm <= 50)) &&
+        (!('activeConfigVersion' in data) || (data.activeConfigVersion is int && data.activeConfigVersion >= 0)) &&
+        (!('waterDetected' in data) || data.waterDetected is bool) &&
+        (!('waterSensorValue' in data) || data.waterSensorValue == null || (data.waterSensorValue is int && data.waterSensorValue >= 0 && data.waterSensorValue <= 100)) &&
+        (!('waterSensorStatus' in data) || (data.waterSensorStatus is string && data.waterSensorStatus.size() <= 30)) &&
+        (!('lastWaterDetectedAt' in data) || data.lastWaterDetectedAt == null || data.lastWaterDetectedAt is timestamp) &&
+        (!('obstacleDistanceCm' in data) || data.obstacleDistanceCm == null || (data.obstacleDistanceCm is int && data.obstacleDistanceCm >= 0 && data.obstacleDistanceCm <= 1000)) &&
+        (!('obstacleDetected' in data) || data.obstacleDetected is bool) &&
+        (!('obstacleAlertLevel' in data) || (data.obstacleAlertLevel is string && data.obstacleAlertLevel.size() <= 30)) &&
+        (!('uptimeSeconds' in data) || (data.uptimeSeconds is int && data.uptimeSeconds >= 0)) &&
+        (!('pairingPin' in data) || (data.pairingPin is string && data.pairingPin.size() <= 10));
+    }
+
+    function allowedDeviceStateKeys() {
+      return [
+        'deviceId', 'ownerUid', 'deviceAuthUid', 'authorizedUids', 'deviceStatus', 'firmwareVersion', 'lastHeartbeatAt',
+        'lastLocationAt', 'connectivityType', 'signalStrengthDbm', 'activeConfigVersion', 'waterDetected',
+        'waterSensorValue', 'waterSensorStatus', 'lastWaterDetectedAt',
+        'obstacleDistanceCm', 'obstacleDetected', 'obstacleAlertLevel',
+        'uptimeSeconds', 'pairingPin'
+      ];
+    }
+
+    function isValidDeviceState(data) {
+      return data.keys().hasOnly(allowedDeviceStateKeys()) &&
+        isValidDeviceStateFields(data);
+    }
+
+    function isValidDeviceStateUpdate() {
+      return request.resource.data.diff(resource.data).addedKeys().hasOnly(allowedDeviceStateKeys()) &&
+        request.resource.data.diff(resource.data).changedKeys().hasOnly(allowedDeviceStateKeys()) &&
+        isValidDeviceStateFields(request.resource.data);
+    }
+
+    function isValidLocationPoint(data) {
+      return data.keys().hasOnly(['latitude', 'longitude', 'accuracyMeters', 'speedKph', 'recordedAt', 'receivedAt', 'address']) &&
+             data.keys().hasAll(['latitude', 'longitude', 'accuracyMeters', 'recordedAt']) &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0.0 && data.accuracyMeters <= 50000.0 &&
+             (!('speedKph' in data) || data.speedKph == null || (data.speedKph is number && data.speedKph >= 0.0 && data.speedKph <= 500.0)) &&
+             data.recordedAt is timestamp &&
+             (!('receivedAt' in data) || data.receivedAt == null || data.receivedAt is timestamp) &&
+             (!('address' in data) || data.address == null || (data.address is string && data.address.size() <= 500));
+    }
+
+    function isValidRemoteCommand(data) {
+      return data.keys().hasOnly(['commandId', 'deviceId', 'type', 'parameters', 'status', 'createdAt', 'expiresAt', 'acknowledgedAt']) &&
+             data.keys().hasAll(['commandId', 'deviceId', 'type', 'parameters', 'status', 'createdAt', 'expiresAt']) &&
+             data.commandId is string && data.commandId.size() <= 100 &&
+             data.deviceId is string && data.deviceId.size() <= 50 &&
+             data.type in [
+               'FIND_MY_CANE', 'FINDMYCANE', 'REBOOT', 'SYNC_CONFIG', 'SYNCCONFIG',
+               'GUARDIAN_ACKNOWLEDGED', 'GUARDIANACKNOWLEDGED',
+               'GUARDIAN_RESPONDING', 'GUARDIANRESPONDING',
+               'EMERGENCY_RESOLVED', 'EMERGENCYRESOLVED'
+             ] &&
+             data.parameters is map && data.parameters.size() <= 20 &&
+             data.status in ['PENDING', 'RECEIVED', 'COMPLETED', 'EXPIRED', 'FAILED'] &&
+             data.createdAt is timestamp &&
+             data.expiresAt is timestamp &&
+             (!('acknowledgedAt' in data) || data.acknowledgedAt == null || data.acknowledgedAt is timestamp);
+    }
+
+    function isValidDeviceConfig(data) {
+      return data.keys().hasOnly(['obstacleThresholdCm', 'soundEnabled', 'vibrationEnabled', 'configVersion', 'updatedAt']) &&
+             data.keys().hasAll(['obstacleThresholdCm', 'soundEnabled', 'vibrationEnabled', 'configVersion', 'updatedAt']) &&
+             data.obstacleThresholdCm is int && data.obstacleThresholdCm >= 10 && data.obstacleThresholdCm <= 500 &&
+             data.soundEnabled is bool &&
+             data.vibrationEnabled is bool &&
+             data.configVersion is int && data.configVersion >= 1 &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidGeofenceZone(data) {
+      return data.keys().hasOnly(['zoneId', 'deviceId', 'centreLatitude', 'centreLongitude', 'radiusMeters', 'enabled', 'label', 'updatedAt']) &&
+             data.keys().hasAll(['zoneId', 'deviceId', 'centreLatitude', 'centreLongitude', 'radiusMeters', 'enabled', 'label', 'updatedAt']) &&
+             data.zoneId is string && data.zoneId.size() <= 100 &&
+             data.deviceId is string && data.deviceId.size() <= 50 &&
+             data.centreLatitude is number && data.centreLatitude >= -90.0 && data.centreLatitude <= 90.0 &&
+             data.centreLongitude is number && data.centreLongitude >= -180.0 && data.centreLongitude <= 180.0 &&
+             data.radiusMeters is number && data.radiusMeters >= 10.0 && data.radiusMeters <= 50000.0 &&
+             data.enabled is bool &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 100 &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidDeviceEventFields(data) {
+      return data.keys().hasAll(['type', 'latitude', 'longitude', 'recordedAt', 'status']) &&
+        (!('eventId' in data) || (data.eventId is string && data.eventId.size() <= 100)) &&
+        (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 50)) &&
+        (!('title' in data) || data.title == null || (data.title is string && data.title.size() <= 160)) &&
+        data.type in ['SOS', 'GEOFENCE_EXIT', 'GEOFENCE_ENTER', 'WATER_DETECTED'] &&
+        data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+        data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+        (!('accuracyMeters' in data) || (data.accuracyMeters is number && data.accuracyMeters >= 0.0 && data.accuracyMeters <= 50000.0)) &&
+        data.status in ['TRIGGERED', 'ALERT_SENT', 'ACKNOWLEDGED', 'RESPONDING', 'RESOLVED', 'CLOSED'] &&
+        data.recordedAt is timestamp &&
+        (!('receivedAt' in data) || data.receivedAt == null || data.receivedAt is timestamp) &&
+        (!('acknowledgedAt' in data) || data.acknowledgedAt == null || data.acknowledgedAt is timestamp) &&
+        (!('respondingAt' in data) || data.respondingAt == null || data.respondingAt is timestamp) &&
+        (!('resolvedAt' in data) || data.resolvedAt == null || data.resolvedAt is timestamp) &&
+        (!('closedAt' in data) || data.closedAt == null || data.closedAt is timestamp) &&
+        (!('acknowledgedByUid' in data) || data.acknowledgedByUid == null || (data.acknowledgedByUid is string && data.acknowledgedByUid.size() <= 100)) &&
+        (!('respondingBy' in data) || data.respondingBy == null || (data.respondingBy is string && data.respondingBy.size() <= 100)) &&
+        (!('resolvedBy' in data) || data.resolvedBy == null || (data.resolvedBy is string && data.resolvedBy.size() <= 100)) &&
+        (!('closedBy' in data) || data.closedBy == null || (data.closedBy is string && data.closedBy.size() <= 100)) &&
+        (!('address' in data) || data.address == null || (data.address is string && data.address.size() <= 500));
+    }
+
+    function allowedDeviceEventKeys() {
+      return [
+        'eventId', 'deviceId', 'type', 'title', 'latitude', 'longitude', 'accuracyMeters',
+        'status', 'recordedAt', 'receivedAt', 'acknowledgedAt', 'respondingAt',
+        'resolvedAt', 'closedAt', 'acknowledgedByUid', 'respondingBy', 'resolvedBy',
+        'closedBy', 'address'
+      ];
+    }
+
+    function isValidDeviceEvent(data) {
+      return data.keys().hasOnly(allowedDeviceEventKeys()) &&
+        isValidDeviceEventFields(data);
+    }
+
+    function isValidDeviceEventUpdate() {
+      return request.resource.data.diff(resource.data).addedKeys().hasOnly(allowedDeviceEventKeys()) &&
+        request.resource.data.diff(resource.data).changedKeys().hasOnly(allowedDeviceEventKeys()) &&
+        isValidDeviceEventFields(request.resource.data);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Caregiver Accounts (Strictly private PII)
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+
+      allow update: if isOwner(userId) && isValidUserUpdate();
+
+      allow delete: if isOwner(userId);
+
+      // Registered FCM push tokens / Installation IDs for background/locked-screen alerts
+      match /fcmTokens/{tokenId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          tokenId.size() >= 10 && tokenId.size() <= 512 &&
+          request.resource.data.keys().hasOnly(['token', 'fid', 'tokenType', 'platform', 'updatedAt']) &&
+          (
+            ('token' in request.resource.data && request.resource.data.token is string && request.resource.data.token.size() >= 10 && request.resource.data.token.size() <= 512) ||
+            ('fid' in request.resource.data && request.resource.data.fid is string && request.resource.data.fid.size() >= 10 && request.resource.data.fid.size() <= 128)
+          ) &&
+          (!('tokenType' in request.resource.data) || request.resource.data.tokenType in ['fcm', 'fid']) &&
+          (!('platform' in request.resource.data) || (request.resource.data.platform is string && request.resource.data.platform.size() <= 30)) &&
+          (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
+      }
+
+      // Notifications & invitations received when another guardian adds this user by 4-digit code
+      match /guardianInvites/{inviteId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isAuthenticated() &&
+          userId != request.auth.uid &&
+          request.resource.data.keys().hasOnly([
+            'inviteId', 'deviceId', 'targetUid', 'addedByUid', 'addedByName',
+            'relationship', 'role', 'accepted', 'isRead', 'createdAt'
+          ]) &&
+          request.resource.data.keys().hasAll([
+            'inviteId', 'deviceId', 'targetUid', 'addedByUid', 'addedByName',
+            'relationship', 'role', 'accepted', 'isRead', 'createdAt'
+          ]) &&
+          request.resource.data.inviteId == inviteId &&
+          request.resource.data.deviceId is string &&
+          request.resource.data.deviceId.matches('^[A-Za-z0-9_-]{3,50}$') &&
+          inviteId == (request.resource.data.deviceId + '_' + userId) &&
+          request.resource.data.targetUid == userId &&
+          request.resource.data.addedByUid == request.auth.uid &&
+          request.resource.data.addedByName is string &&
+          request.resource.data.addedByName.size() >= 1 &&
+          request.resource.data.addedByName.size() <= 100 &&
+          request.resource.data.relationship is string &&
+          request.resource.data.relationship.size() >= 1 &&
+          request.resource.data.relationship.size() <= 60 &&
+          request.resource.data.role in ['primary', 'secondary', 'emergencyOnly'] &&
+          request.resource.data.accepted == false &&
+          request.resource.data.isRead == false &&
+          request.resource.data.createdAt is timestamp &&
+          isDevicePrimaryOwner(request.resource.data.deviceId) &&
+          existsAfter(/databases/$(database)/documents/devices/$(request.resource.data.deviceId)) &&
+          'authorizedUids' in getAfter(/databases/$(database)/documents/devices/$(request.resource.data.deviceId)).data &&
+          getAfter(/databases/$(database)/documents/devices/$(request.resource.data.deviceId)).data.authorizedUids is list &&
+          userId in getAfter(/databases/$(database)/documents/devices/$(request.resource.data.deviceId)).data.authorizedUids &&
+          existsAfter(/databases/$(database)/documents/devices/$(request.resource.data.deviceId)/guardians/$(userId));
+        allow update: if isAuthenticated() && (
+          (
+            isOwner(userId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted', 'isRead']) &&
+            (!('accepted' in request.resource.data) || request.resource.data.accepted is bool) &&
+            (!('isRead' in request.resource.data) || request.resource.data.isRead is bool)
+          ) ||
+          (
+            userId != request.auth.uid &&
+            request.resource.data.keys().hasOnly([
+              'inviteId', 'deviceId', 'targetUid', 'addedByUid', 'addedByName',
+              'relationship', 'role', 'accepted', 'isRead', 'createdAt'
+            ]) &&
+            request.resource.data.deviceId == resource.data.deviceId &&
+            request.resource.data.targetUid == userId &&
+            request.resource.data.addedByUid == request.auth.uid &&
+            request.resource.data.addedByName is string &&
+            request.resource.data.addedByName.size() >= 1 &&
+            request.resource.data.addedByName.size() <= 100 &&
+            request.resource.data.relationship is string &&
+            request.resource.data.relationship.size() >= 1 &&
+            request.resource.data.relationship.size() <= 60 &&
+            request.resource.data.role in ['primary', 'secondary', 'emergencyOnly'] &&
+            request.resource.data.accepted == false &&
+            request.resource.data.isRead is bool &&
+            request.resource.data.createdAt is timestamp &&
+            isDevicePrimaryOwner(resource.data.deviceId) &&
+            existsAfter(/databases/$(database)/documents/devices/$(resource.data.deviceId)/guardians/$(userId))
+          )
+        );
+        allow delete: if isOwner(userId) ||
+          (isAuthenticated() && ('deviceId' in resource.data) && isDevicePrimaryOwner(resource.data.deviceId));
+      }
+    }
+
+    // 4-Digit Guardian Code Lookup Index (Exact-code get only; no directory listing allowed)
+    match /guardianCodes/{code} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+        code.matches('^[0-9]{4}$') &&
+        request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'phoneNumber', 'guardianCode', 'updatedAt']) &&
+        request.resource.data.keys().hasAll(['uid', 'displayName', 'email', 'guardianCode']) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.guardianCode == code &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() >= 1 &&
+        request.resource.data.displayName.size() <= 100 &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() >= 3 &&
+        request.resource.data.email.size() <= 100 &&
+        isValidEmail(request.resource.data.email) &&
+        (!('phoneNumber' in request.resource.data) || (request.resource.data.phoneNumber is string && request.resource.data.phoneNumber.size() <= 25)) &&
+        (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
+      allow update: if isAuthenticated() &&
+        code.matches('^[0-9]{4}$') &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'phoneNumber', 'guardianCode', 'updatedAt']) &&
+        request.resource.data.keys().hasAll(['uid', 'displayName', 'email', 'guardianCode']) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.guardianCode == code &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() >= 1 &&
+        request.resource.data.displayName.size() <= 100 &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() >= 3 &&
+        request.resource.data.email.size() <= 100 &&
+        isValidEmail(request.resource.data.email) &&
+        (!('phoneNumber' in request.resource.data) || (request.resource.data.phoneNumber is string && request.resource.data.phoneNumber.size() <= 25)) &&
+        (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
+      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+    }
+
+    // Hardware HMAC Secrets (strictly Admin SDK / Cloud Functions only — zero client read/write)
+    match /deviceSecrets/{deviceId} {
+      allow read, write: if false;
+    }
+
+    // Smart Cane Device Hardware & Telemetry
+    // Requirement 3: Device telemetry collections
+    match /devices/{deviceId} {
+      // Unclaimed devices can be inspected by authenticated caregivers during pairing;
+      // claimed devices are strictly readable only by their owner, authorized guardians, or hardware.
+      allow get: if isAuthenticated() && (
+        resource == null ||
+        !('ownerUid' in resource.data) ||
+        resource.data.ownerUid == null ||
+        resource.data.ownerUid == '' ||
+        isDeviceOwner(deviceId)
+      );
+      // Enumeration of entire fleet of devices across all users is explicitly forbidden
+      allow list: if false;
+
+      allow create: if isAuthenticated() &&
+        deviceId.matches('^[A-Za-z0-9_-]{3,50}$') &&
+        isValidDeviceState(request.resource.data) &&
+        (!('deviceId' in request.resource.data) || request.resource.data.deviceId == deviceId) &&
+        (!('ownerUid' in request.resource.data) || request.resource.data.ownerUid == null || request.resource.data.ownerUid == '' || request.resource.data.ownerUid == request.auth.uid) &&
+        (!('deviceAuthUid' in request.resource.data) || request.resource.data.deviceAuthUid == null || request.resource.data.deviceAuthUid == '' || request.resource.data.deviceAuthUid == request.auth.uid) &&
+        (!(
+          'ownerUid' in request.resource.data &&
+          request.resource.data.ownerUid == request.auth.uid &&
+          'deviceAuthUid' in request.resource.data &&
+          request.resource.data.deviceAuthUid != null &&
+          request.resource.data.deviceAuthUid != '' &&
+          request.resource.data.deviceAuthUid != request.auth.uid
+        )) &&
+        hasValidInitialAuthorizedUids(request.resource.data);
+
+      allow update: if isAuthenticated() &&
+        deviceId.matches('^[A-Za-z0-9_-]{3,50}$') &&
+        isValidDeviceStateUpdate() &&
+        (
+          // 1. Device is unowned: user can claim ownership (without altering existing hardware PIN) OR booting cane can register its own deviceAuthUid
+          ((!('ownerUid' in resource.data) || resource.data.ownerUid == null || resource.data.ownerUid == '') &&
+           (!('ownerUid' in request.resource.data) || request.resource.data.ownerUid == null || request.resource.data.ownerUid == '' || request.resource.data.ownerUid == request.auth.uid) &&
+           (!('deviceAuthUid' in request.resource.data) ||
+            request.resource.data.deviceAuthUid == null ||
+            request.resource.data.deviceAuthUid == request.auth.uid ||
+            ('deviceAuthUid' in resource.data && request.resource.data.deviceAuthUid == resource.data.deviceAuthUid)) &&
+           (
+             !('pairingPin' in resource.data) ||
+             resource.data.pairingPin == null ||
+             resource.data.pairingPin == '' ||
+             !('ownerUid' in request.resource.data) ||
+             request.resource.data.ownerUid != request.auth.uid ||
+             areImmutableFieldsUnchanged(['pairingPin'])
+           ) &&
+           hasValidInitialAuthorizedUids(request.resource.data)) ||
+          // 2. Primary owner can update telemetry, approve/rotate deviceAuthUid, manage authorizedUids, or release ownership when unpairing
+          ('ownerUid' in resource.data &&
+           resource.data.ownerUid == request.auth.uid &&
+           (!('ownerUid' in request.resource.data) ||
+            request.resource.data.ownerUid == request.auth.uid ||
+            request.resource.data.ownerUid == null ||
+            request.resource.data.ownerUid == '')) ||
+          // 3. Provisioned deviceAuthUid hardware can update allowed telemetry fields without privilege escalation
+          (isDeviceHardware(deviceId) &&
+           areImmutableFieldsUnchanged(['ownerUid', 'deviceAuthUid', 'authorizedUids', 'pairingPin'])) ||
+          // 4a. Settings-capable secondary guardians can update allowed telemetry/config version and remove only self
+          (canManageDeviceSettings(deviceId) &&
+           areImmutableFieldsUnchanged(['ownerUid', 'deviceAuthUid', 'pairingPin']) &&
+           isRemovingOnlySelfFromAuthorizedUids()) ||
+          // 4b. emergencyOnly / read-only authorized guardians can only remove themselves when unpairing
+          (isAuthorizedGuardian(deviceId) &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['authorizedUids']) &&
+           isRemovingOnlySelfFromAuthorizedUids())
+        ) &&
+        areImmutableFieldsUnchanged(['deviceId']);
+
+      allow delete: if isAuthenticated() &&
+        'ownerUid' in resource.data &&
+        resource.data.ownerUid == request.auth.uid;
+
+      // Shared Guardian Circle (synchronized live across all caregivers paired with this cane)
+      match /guardians/{guardianId} {
+        allow read: if isAuthenticated() && isAuthorizedGuardian(deviceId);
+        allow create: if isAuthenticated() &&
+          isValidGuardianMember(request.resource.data) &&
+          request.resource.data.id == guardianId &&
+          (
+            isDevicePrimaryOwner(deviceId) ||
+            isDevicePrimaryOwnerAfter(deviceId)
+          );
+        allow update: if isAuthenticated() &&
+          isValidGuardianMember(request.resource.data) &&
+          request.resource.data.id == guardianId &&
+          (
+            isDevicePrimaryOwner(deviceId) ||
+            (
+              isAuthorizedGuardian(deviceId) &&
+              guardianId == request.auth.uid &&
+              (!('isPrimary' in request.resource.data) || request.resource.data.isPrimary == false) &&
+              request.resource.data.role == resource.data.role &&
+              (
+                ('canManageSettings' in resource.data && request.resource.data.canManageSettings == resource.data.canManageSettings) ||
+                (!('canManageSettings' in resource.data) && (!('canManageSettings' in request.resource.data) || request.resource.data.canManageSettings == false))
+              ) &&
+              (!('canViewLiveLocation' in resource.data) || request.resource.data.canViewLiveLocation == resource.data.canViewLiveLocation)
+            )
+          );
+        allow delete: if isAuthenticated() && (
+          isDevicePrimaryOwner(deviceId) ||
+          (
+            isAuthorizedGuardian(deviceId) &&
+            guardianId == request.auth.uid &&
+            (!('isPrimary' in resource.data) || resource.data.isPrimary != true)
+          )
+        );
+      }
+
+      // Real-time GPS Location Breadcrumbs (Strict Auth — ESP32 writes via HMAC Cloud Function or deviceAuthUid)
+      match /locations/{locationId} {
+        allow read: if isAuthenticated() && (isAuthorizedGuardian(deviceId) || isDeviceHardware(deviceId));
+        allow create: if isAuthenticated() &&
+          isValidLocationPoint(request.resource.data) &&
+          (isDeviceHardware(deviceId) || canManageDeviceSettings(deviceId));
+        allow update: if false; // Historical GPS telemetry is immutable
+        allow delete: if isAuthenticated() && isDevicePrimaryOwner(deviceId);
+      }
+
+      // Remote Commands (Find My Cane buzzer, config sync, SOS resolution)
+      match /commands/{commandId} {
+        allow read: if isAuthenticated() && (isAuthorizedGuardian(deviceId) || isDeviceHardware(deviceId));
+        allow create: if isAuthenticated() &&
+          isValidRemoteCommand(request.resource.data) &&
+          request.resource.data.commandId == commandId &&
+          request.resource.data.deviceId == deviceId &&
+          (
+            canManageDeviceSettings(deviceId) ||
+            (
+              isAuthorizedGuardian(deviceId) &&
+              request.resource.data.type in [
+                'GUARDIAN_ACKNOWLEDGED', 'GUARDIANACKNOWLEDGED',
+                'GUARDIAN_RESPONDING', 'GUARDIANRESPONDING',
+                'EMERGENCY_RESOLVED', 'EMERGENCYRESOLVED'
+              ]
+            )
+          );
+        allow update: if isAuthenticated() &&
+          isValidRemoteCommand(request.resource.data) &&
+          areImmutableFieldsUnchanged(['commandId', 'deviceId', 'type', 'parameters', 'createdAt', 'expiresAt']) &&
+          (isDeviceHardware(deviceId) || isAuthorizedGuardian(deviceId));
+        allow delete: if isAuthenticated() && isDevicePrimaryOwner(deviceId);
+      }
+
+      // Hardware Configuration (Haptic feedback, ultrasonic threshold)
+      match /config/{configId} {
+        allow read: if isAuthenticated() && (isAuthorizedGuardian(deviceId) || isDeviceHardware(deviceId));
+        allow create, update: if isAuthenticated() && canManageDeviceSettings(deviceId) && isValidDeviceConfig(request.resource.data);
+        allow delete: if false;
+      }
+
+      // Geofence Boundary & Safe Zone Definition
+      match /geofence/{zoneId} {
+        allow read: if isAuthenticated() && isAuthorizedGuardian(deviceId);
+        allow create, update: if isAuthenticated() &&
+          canManageDeviceSettings(deviceId) &&
+          isValidGeofenceZone(request.resource.data) &&
+          request.resource.data.deviceId == deviceId;
+        allow delete: if false;
+      }
+
+      // Server-side Geofence State (Managed exclusively by Cloud Functions Admin SDK)
+      match /geofenceState/{stateId} {
+        allow read: if isAuthenticated() && isAuthorizedGuardian(deviceId);
+        allow write: if false;
+      }
+
+      // Emergency & Geofence Security Events (SOS triggers, boundary alerts)
+      match /events/{eventId} {
+        allow read: if isAuthenticated() && (isAuthorizedGuardian(deviceId) || isDeviceHardware(deviceId));
+        allow create: if isAuthenticated() &&
+          isDeviceOwner(deviceId) &&
+          (isDeviceHardware(deviceId) || canManageDeviceSettings(deviceId)) &&
+          isValidDeviceEvent(request.resource.data) &&
+          (!('deviceId' in request.resource.data) || request.resource.data.deviceId == deviceId);
+        allow update: if isAuthenticated() &&
+          isAuthorizedGuardian(deviceId) &&
+          isValidDeviceEventUpdate() &&
+          areImmutableFieldsUnchanged([
+            'eventId', 'deviceId', 'type', 'title',
+            'latitude', 'longitude', 'accuracyMeters',
+            'recordedAt', 'receivedAt'
+          ]);
+        allow delete: if isAuthenticated() && isDevicePrimaryOwner(deviceId);
+      }
+
+      // Per-device hardware link requests submitted by ESP32 NVS credentials for Primary Owner approval
+      match /authRequests/{reqUid} {
+        allow get, list, delete: if isDevicePrimaryOwner(deviceId);
+        allow create, update: if isAuthenticated() &&
+          deviceId.matches('^[A-Za-z0-9_-]{3,50}$') &&
+          reqUid == request.auth.uid &&
+          exists(/databases/$(database)/documents/devices/$(deviceId)) &&
+          'ownerUid' in get(/databases/$(database)/documents/devices/$(deviceId)).data &&
+          get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid != null &&
+          get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid != '' &&
+          get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid != request.auth.uid &&
+          request.resource.data.keys().hasOnly([
+            'deviceId', 'deviceAuthUid', 'pairingPin', 'firmwareVersion', 'requestedAt'
+          ]) &&
+          request.resource.data.keys().hasAll(['deviceId', 'deviceAuthUid', 'pairingPin']) &&
+          request.resource.data.deviceId == deviceId &&
+          request.resource.data.deviceAuthUid == request.auth.uid &&
+          request.resource.data.pairingPin is string &&
+          request.resource.data.pairingPin.size() >= 4 &&
+          request.resource.data.pairingPin.size() <= 10 &&
+          (!('firmwareVersion' in request.resource.data) ||
+           (request.resource.data.firmwareVersion is string && request.resource.data.firmwareVersion.size() <= 30)) &&
+          (!('requestedAt' in request.resource.data) ||
+           request.resource.data.requestedAt is timestamp ||
+           (request.resource.data.requestedAt is string && request.resource.data.requestedAt.size() <= 50)) &&
+          (!('pairingPin' in get(/databases/$(database)/documents/devices/$(deviceId)).data) ||
+           get(/databases/$(database)/documents/devices/$(deviceId)).data.pairingPin == null ||
+           get(/databases/$(database)/documents/devices/$(deviceId)).data.pairingPin == '' ||
+           request.resource.data.pairingPin == get(/databases/$(database)/documents/devices/$(deviceId)).data.pairingPin);
+      }
+    }
+  }
+}

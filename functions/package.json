@@ -1,0 +1,15 @@
+{
+  "name": "drishti-cloud-functions",
+  "description": "HMAC-authenticated ESP32 ingestion, server-side geofencing, and FCM emergency push triggers for DRISHTI_101",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  },
+  "scripts": {
+    "test": "node --test geofence_and_hmac.test.js"
+  }
+}

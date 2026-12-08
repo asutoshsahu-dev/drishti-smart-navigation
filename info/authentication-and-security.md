@@ -1,0 +1,8 @@
+# Authentication & Security
+
+- **Caregiver App**: Uses Firebase Authentication (`Email/Password` JWT) with zero plaintext password persistence in Firestore or `SharedPreferences`. Account deletion requires password re-authentication and rolls back Firestore cleanup if Firebase Auth deletion fails.
+- **API Keys & Secrets**: `EnvConfig` requires runtime `--dart-define` / `--dart-define-from-file=.env` injection (never hardcoded defaults or bundled `.env` / `assets/env` assets); ESP32 Wi-Fi credentials, optional device credentials, and HMAC secret live in gitignored `firmware/esp32_smart_cane/sketch/secrets.h`. Enforce package/SHA-1 restrictions (`GOOGLE_MAPS_ANDROID_CERT`) on Maps/Places API keys.
+- **ESP32 Device Authentication**: Supports dual-mode authenticated transport over TLS (`useBuiltinCACertBundle()`):
+  1. **Primary (Cloud Functions HMAC-SHA256)**: Signs `X-Device-Id`, `X-Timestamp`, and `X-Signature` verified server-side by `ingestTelemetry` and `ackCommand` with replay-nonce protection (`/deviceSecrets/{deviceId}/seenSignatures`).
+  2. **Spark-Plan Fallback (Per-Device Firebase Auth JWT)**: Self-registers via NVS credentials and submits `/devices/{deviceId}/authRequests/{reqUid}` for Primary Owner approval (`deviceAuthUid`), enabling authenticated Firestore REST writes without unauthenticated paths.
+- **Firestore Rules**: Fail-closed RBAC (`canManageDeviceSettings` requires existing `guardians/{uid}` doc or primary owner), strict `primary` / `secondary` / `emergencyOnly` / `deviceHardware` separation, validated `guardianInvites` & `guardianCodes` (`allow list: if false`), zero unauthenticated REST fallback paths, and explicit `allow read, write: if false` on `/deviceSecrets/{deviceId}`.

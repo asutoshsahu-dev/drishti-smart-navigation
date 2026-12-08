@@ -1,0 +1,58 @@
+name: smart_navigation
+description: "Drishti Smart Assistive Cane for Visually Impaired Users - Guardian Mobile App"
+publish_to: 'none'
+
+version: 1.5.18+36
+environment:
+  sdk: ^3.13.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management & Dependency Injection
+  flutter_riverpod: ^3.4.3
+
+  # Declarative Navigation & Deep Linking
+  go_router: ^18.1.5
+
+  # Firebase Core & Cloud Services
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  cloud_firestore: ^7.2.0
+
+  # Maps & Location Services
+  geolocator: ^14.1.2
+  google_maps_flutter: ^2.20.0
+
+  # Local Storage & Caching
+  shared_preferences: ^2.3.2
+
+  # Local Notifications
+  flutter_local_notifications: ^23.0.4
+
+  # Telephony, URLs & External Navigation
+  url_launcher: ^6.3.0
+
+  # Network & UUID Utilities
+  uuid: ^4.5.1
+  intl: ^0.20.3
+  http: ^1.2.2
+
+  # UI Enhancement, Audio & Hardware Sensors
+  flutter_tts: ^4.2.5
+  vibration: ^3.2.1
+  camera: ^0.12.2
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  firebase_messaging: ^17.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
