@@ -111,24 +111,26 @@ enum AssistiveVisionMode {
     }
   }
 
-  Color get accentColor {
+  Color accentColorFor({required bool isDark}) {
     switch (this) {
       case AssistiveVisionMode.all:
-        return AppColors.primary;
+        return isDark ? AppColors.primaryDarkMode : AppColors.primary;
       case AssistiveVisionMode.objects:
-        return AppColors.primary600;
+        return isDark ? AppColors.primaryDarkMode : AppColors.primary600;
       case AssistiveVisionMode.text:
-        return AppColors.info;
+        return isDark ? AppColors.info400 : AppColors.info;
       case AssistiveVisionMode.currency:
-        return AppColors.warning;
+        return isDark ? AppColors.warning400 : AppColors.warning;
       case AssistiveVisionMode.color:
-        return AppColors.primary700;
+        return isDark ? AppColors.primaryDarkMode : AppColors.primary700;
       case AssistiveVisionMode.medicine:
-        return AppColors.info700;
+        return isDark ? AppColors.info400 : AppColors.info700;
       case AssistiveVisionMode.scene:
-        return AppColors.success;
+        return isDark ? AppColors.success400 : AppColors.success;
     }
   }
+
+  Color get accentColor => accentColorFor(isDark: false);
 
   String spokenPrompt(bool isHindi) {
     if (isHindi) {

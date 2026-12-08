@@ -435,19 +435,22 @@ class _NotificationCard extends ConsumerWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            item.routeActionLabel ?? 'Inspect Alert',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: Text(
+                              item.routeActionLabel ?? 'Inspect Alert',
+                              style: TextStyle(
+                                color: AppColors.onPrimaryFor(isDark),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Icon(
+                          Icon(
                             Icons.arrow_forward_rounded,
                             size: 12,
-                            color: Colors.white,
+                            color: AppColors.onPrimaryFor(isDark),
                           ),
                         ],
                       ),

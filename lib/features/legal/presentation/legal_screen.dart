@@ -693,7 +693,13 @@ class _DocumentReaderView extends StatelessWidget {
                         Clipboard.setData(ClipboardData(text: contactEmail));
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('Copied $contactEmail to clipboard'),
+                            content: Text(
+                              'Copied $contactEmail to clipboard',
+                              style: TextStyle(
+                                color: AppColors.onPrimaryFor(isDark),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             backgroundColor: AppColors.primaryFor(isDark),
                             behavior: SnackBarBehavior.floating,
                             shape: RoundedRectangleBorder(

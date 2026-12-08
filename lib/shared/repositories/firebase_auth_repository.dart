@@ -110,7 +110,10 @@ class FirebaseAuthRepository implements AuthRepository {
               }
             }
             if (gen != snapshotGeneration || _isDeletingAccount) return;
-            await AuthStorageService.saveSession(caregiver);
+            await AuthStorageService.saveSession(
+              caregiver,
+              rememberMe: AuthStorageService.getRememberMe(),
+            );
             if (gen != snapshotGeneration || _isDeletingAccount) return;
             emitUser(caregiver);
           } else if (_firebaseAuth.currentUser != null) {
@@ -389,7 +392,10 @@ class FirebaseAuthRepository implements AuthRepository {
       );
 
       _pendingSignupProfiles[user.uid] = caregiver;
-      await AuthStorageService.saveSession(caregiver);
+      await AuthStorageService.saveSession(
+        caregiver,
+        rememberMe: AuthStorageService.getRememberMe(),
+      );
 
       // Await profile persistence before returning so immediate signOut()
       // (e.g. autoSignIn: false) never races the authenticated batch write.
@@ -459,7 +465,10 @@ class FirebaseAuthRepository implements AuthRepository {
         }
 
         await batch.commit().timeout(const Duration(seconds: 5));
-        await AuthStorageService.saveSession(finalized);
+        await AuthStorageService.saveSession(
+          finalized,
+          rememberMe: AuthStorageService.getRememberMe(),
+        );
         return finalized;
       } on FirebaseException catch (e) {
         if (e.code == 'permission-denied' &&
@@ -666,13 +675,18 @@ class FirebaseAuthRepository implements AuthRepository {
     await _firestore.runTransaction((tx) async {
       final userSnap = await tx.get(userDoc);
       final deviceSnap = await tx.get(deviceDoc);
-      final existingGuardianSnap = await tx.get(guardianDoc);
 
       final existingOwner = deviceSnap.data()?['ownerUid']?.toString() ?? '';
       final existingAuthorized = (deviceSnap.data()?['authorizedUids'] as List?)
               ?.map((e) => e.toString())
               .toList() ??
           const <String>[];
+      final alreadyAuthorizedOnDevice = deviceSnap.exists &&
+          (existingOwner == activeUid || existingAuthorized.contains(activeUid));
+      // Only read devices/{id}/guardians/{uid} when already authorized per firestore.rules:640;
+      // unclaimed/first-pair users are not yet authorized pre-commit so reading fails permission-denied.
+      final existingGuardianSnap =
+          alreadyAuthorizedOnDevice ? await tx.get(guardianDoc) : null;
       isOwnerOrFirst =
           !deviceSnap.exists || existingOwner.isEmpty || existingOwner == activeUid;
       existingDeviceAuthUid =
@@ -721,7 +735,9 @@ class FirebaseAuthRepository implements AuthRepository {
           deviceDoc,
           {
             'ownerUid': activeUid,
-            'authorizedUids': FieldValue.arrayUnion([activeUid]),
+            'authorizedUids': existingOwner == activeUid
+                ? FieldValue.arrayUnion([activeUid])
+                : <String>[activeUid],
           },
           SetOptions(merge: true),
         );
@@ -731,9 +747,12 @@ class FirebaseAuthRepository implements AuthRepository {
           isOwnerOrFirst ? 'Primary Caregiver' : 'Authorized Guardian';
       String roleStr = isOwnerOrFirst ? 'primary' : 'secondary';
       bool canManageSettings = true;
+      bool canViewLiveLocation = true;
 
       if (!isOwnerOrFirst) {
-        if (existingGuardianSnap.exists && existingGuardianSnap.data() != null) {
+        if (existingGuardianSnap != null &&
+            existingGuardianSnap.exists &&
+            existingGuardianSnap.data() != null) {
           final gData = existingGuardianSnap.data()!;
           final existingRole = (gData['role'] as String?)?.trim() ?? '';
           final existingRel = (gData['relationship'] as String?)?.trim() ?? '';
@@ -746,6 +765,8 @@ class FirebaseAuthRepository implements AuthRepository {
           canManageSettings =
               (gData['canManageSettings'] as bool?) ??
                   (roleStr != 'emergencyOnly');
+          canViewLiveLocation =
+              (gData['canViewLiveLocation'] as bool?) ?? true;
         } else {
           if (invitedRel.isNotEmpty) relationship = invitedRel;
           if (invitedRole.isNotEmpty) roleStr = invitedRole;
@@ -754,7 +775,9 @@ class FirebaseAuthRepository implements AuthRepository {
       }
 
       String preservedPhone = activePhone;
-      if (existingGuardianSnap.exists && preservedPhone.isEmpty) {
+      if (existingGuardianSnap != null &&
+          existingGuardianSnap.exists &&
+          preservedPhone.isEmpty) {
         preservedPhone =
             existingGuardianSnap.data()?['phone']?.toString().trim() ?? '';
       }
@@ -765,24 +788,28 @@ class FirebaseAuthRepository implements AuthRepository {
         relationship = relationship.substring(0, 60);
       }
 
-      for (final ref in stalePlaceholderRefs) {
-        tx.delete(ref);
+      if (isOwnerOrFirst) {
+        for (final ref in stalePlaceholderRefs) {
+          tx.delete(ref);
+        }
       }
 
-      final guardianPayload = <String, dynamic>{
-        'id': activeUid,
-        'name': activeName,
-        'relationship': relationship,
-        'email': activeEmail,
-        'role': roleStr,
-        'status': 'active',
-        'isPrimary': isOwnerOrFirst,
-        'joinedAt': DateTime.now().toIso8601String(),
-        'canManageSettings': canManageSettings,
-        'canViewLiveLocation': true,
-        if (preservedPhone.isNotEmpty) 'phone': preservedPhone,
-      };
-      tx.set(guardianDoc, guardianPayload, SetOptions(merge: true));
+      if (isOwnerOrFirst || (existingGuardianSnap?.exists ?? false)) {
+        final guardianPayload = <String, dynamic>{
+          'id': activeUid,
+          'name': activeName,
+          'relationship': relationship,
+          'email': activeEmail,
+          'role': roleStr,
+          'status': 'active',
+          'isPrimary': isOwnerOrFirst,
+          'joinedAt': DateTime.now().toIso8601String(),
+          'canManageSettings': canManageSettings,
+          'canViewLiveLocation': canViewLiveLocation,
+          if (preservedPhone.isNotEmpty) 'phone': preservedPhone,
+        };
+        tx.set(guardianDoc, guardianPayload, SetOptions(merge: true));
+      }
     });
 
     if (isOwnerOrFirst && existingDeviceAuthUid.isEmpty) {

@@ -543,13 +543,15 @@ void recordExecutedCommandId(const String& cmdId) {
   executedCommandHead = (executedCommandHead + 1) % CMD_HISTORY_SIZE;
 }
 
-// Yields in <=15ms slices so a momentary SOS press aborts routine alerts immediately.
+// Yields in <=15ms slices so a sustained SOS press aborts routine alerts immediately.
 bool waitWithSosAbort(unsigned long durationMs, bool abortOnSos) {
   unsigned long start = millis();
   while ((unsigned long)(millis() - start) < durationMs) {
-    if (abortOnSos && millis() >= 2000UL &&
-        (sosInterruptFlag || digitalRead(PIN_BUTTON_SOS) == LOW)) {
-      return false;
+    if (abortOnSos && millis() >= 2500UL && digitalRead(PIN_BUTTON_SOS) == LOW) {
+      delay(15);
+      if (digitalRead(PIN_BUTTON_SOS) == LOW) {
+        return false;
+      }
     }
     unsigned long elapsed = (unsigned long)(millis() - start);
     unsigned long remaining = durationMs - elapsed;
@@ -774,7 +776,9 @@ void readRainSensor() {
 
   int moisturePct = (int)map(clampedRaw, 4095, 1000, 0, 100);
   rainMoisturePercent = moisturePct;
-  bool sampleWet = (moisturePct >= RAIN_MOISTURE_THRESHOLD_PCT) || digitalWet;
+  // Require moisture threshold OR digital trigger when AO is not sitting near the 3.3V dry rail,
+  // avoiding false alerts from an uncalibrated LM393 pot or floating DO pin.
+  bool sampleWet = (moisturePct >= RAIN_MOISTURE_THRESHOLD_PCT) || (digitalWet && rawAnalog <= 3500);
 
   bool previouslyDetected = isWaterDetected;
   if (sampleWet) {
@@ -802,7 +806,8 @@ void readRainSensor() {
       urgentTelemetrySyncRequested = true;
     }
     if (!previouslyDetected || (millis() - lastRainAlertMs >= 4000)) {
-      Serial.println(F("🌧️ [ALERT] Water / Puddle detected!"));
+      Serial.printf("🌧️ [ALERT] Water / Puddle detected! (Moisture: %d%%, RawAO: %d, DO: %d)\n",
+                    moisturePct, rawAnalog, digitalWet ? 0 : 1);
       if (soundEnabled || vibrationEnabled) {
         if (actuatorMutex == NULL || xSemaphoreTake(actuatorMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
           for (int i = 0; i < 2; i++) {
@@ -1388,8 +1393,8 @@ void noteHmacGatewayHttpCode(int httpCode) {
     hmacGatewayConsecutiveFailCount++;
     if (!hmacGatewayFallbackActive &&
         hmacGatewayConsecutiveFailCount >= 3 &&
-        strlen(DEVICE_AUTH_EMAIL) > 0 &&
-        strlen(DEVICE_AUTH_PASSWORD) > 0) {
+        ((strlen(DEVICE_AUTH_EMAIL) > 0 && strlen(DEVICE_AUTH_PASSWORD) > 0) ||
+         strlen(FIREBASE_API_KEY) > 0)) {
       hmacGatewayFallbackActive = true;
       hmacGatewayFallbackSinceMs = millis();
       Serial.printf("⚠️ [GATEWAY] Cloud Functions returned HTTP %d repeatedly; temporarily falling back to Direct Firestore REST.\n",
@@ -1637,6 +1642,8 @@ void ensureDeviceFirebaseAuth() {
       generateProvisionedDeviceCredentials(email, pass);
       authPrefs.putString("email", email);
       authPrefs.putString("pass", pass);
+      authPrefs.remove("uid");
+      savedUid = "";
       ok = postIdentityToolkitAuth(authClient, "accounts:signUp", email, pass, code, resp);
     }
   }
@@ -1752,6 +1759,10 @@ void markCommandCompleted(WiFiClientSecure& firestoreClient,
     int code = postHmacJson(gatewayClient, CLOUD_FUNCTION_ACK_URL, ackJson);
     Serial.printf("📡 [HMAC COMMAND] Acknowledged %s -> COMPLETED (HTTP %d)\n", cmdId.c_str(), code);
     return;
+  }
+  if (deviceIdToken.length() == 0) {
+    ensureDeviceFirebaseAuth();
+    if (deviceIdToken.length() == 0) return;
   }
   for (int attempt = 0; attempt < 2; attempt++) {
     HTTPClient http;
@@ -1963,9 +1974,10 @@ int lastSosState = HIGH;
 unsigned long lastSosTriggerMs = 0;
 bool hasTriggeredSosOnce = false;
 void checkSosButton() {
-  if (millis() < 2000) {
+  if (millis() < 2500) {
     sosInterruptFlag = false;
-    return; // 2s boot grace
+    lastSosState = digitalRead(PIN_BUTTON_SOS);
+    return; // 2.5s boot grace
   }
   if (hasTriggeredSosOnce && (millis() - lastSosTriggerMs < 2500)) {
     sosInterruptFlag = false;
@@ -1976,12 +1988,19 @@ void checkSosButton() {
   sosInterruptFlag = false;
   int currentState = digitalRead(PIN_BUTTON_SOS);
 
-  // Trigger when button is pressed down (falling edge ISR or HIGH -> LOW transition)
+  // Trigger only on a sustained LOW press (~24ms debounce) so EMI / actuator transients on GPIO 33 never auto-fire SOS.
   if (isrTriggered || (currentState == LOW && lastSosState == HIGH)) {
-    if (currentState == LOW) {
-      delay(20); // Hardware debounce when button is still held
+    bool confirmedPress = true;
+    for (int sample = 0; sample < 3; sample++) {
+      if (digitalRead(PIN_BUTTON_SOS) != LOW) {
+        confirmedPress = false;
+        break;
+      }
+      if (sample < 2) {
+        delay(12);
+      }
     }
-    if (isrTriggered || digitalRead(PIN_BUTTON_SOS) == LOW) {
+    if (confirmedPress) {
       Serial.println(F("\n🆘 [SOS BUTTON PRESSED!] Pin 33 pulled LOW. Triggering Distress Alert!"));
       lastSosState = LOW;
       runSosDistressSiren();
@@ -1991,6 +2010,10 @@ void checkSosButton() {
       sosInterruptFlag = false;
       return;
     }
+    if (isrTriggered) {
+      Serial.println(F("ℹ️ [SOS] Ignored transient noise spike on GPIO 33 (button HIGH)."));
+    }
+    sosInterruptFlag = false;
   }
 
   if (currentState == HIGH && lastSosState == LOW) {
@@ -2106,13 +2129,16 @@ void backgroundNetworkTask(void* pvParameters) {
         hasPolledOnce = false;
         configSyncRequested = true;
       }
-      if (!hasHmacGatewayConfigured()) {
+      if (!hasHmacGatewayConfigured() || strlen(CLOUD_FUNCTION_ACK_URL) == 0) {
         ensureDeviceFirebaseAuth();
       }
     } else {
       printedConnected = false;
       static unsigned long lastWifiReport = 0;
-      if (now - lastWifiReport >= 5000) {
+      static bool firstWifiReportDone = false;
+      unsigned long reportInterval = firstWifiReportDone ? 5000UL : 2500UL;
+      if ((unsigned long)(now - lastWifiReport) >= reportInterval) {
+        firstWifiReportDone = true;
         lastWifiReport = now;
         wl_status_t status = WiFi.status();
         Serial.printf("📶 [WIFI] Status (%d): ", status);
@@ -2467,6 +2493,11 @@ void backgroundNetworkTask(void* pvParameters) {
         }
       }
       if (hbCode == 200) {
+        static bool printedFirstCloudSync = false;
+        if (!printedFirstCloudSync) {
+          printedFirstCloudSync = true;
+          Serial.println(F("☁️ [CLOUD] First telemetry heartbeat synced cleanly (HTTP 200)."));
+        }
         deviceAuthClaimedInFirestore = true;
         hardwareAuthPendingApproval = false;
         lastHeartbeat = millis();
@@ -2524,7 +2555,11 @@ void backgroundNetworkTask(void* pvParameters) {
         urgentTelemetrySyncRequested = true;
       }
     } else {
-      if (WiFi.status() == WL_CONNECTED && restAuthReady && !hardwareAuthPendingApproval &&
+      if (WiFi.status() == WL_CONNECTED && deviceIdToken.length() == 0) {
+        ensureDeviceFirebaseAuth();
+      }
+      bool syncRestReady = hasHmacGatewayConfigured() || (deviceIdToken.length() > 0);
+      if (WiFi.status() == WL_CONNECTED && syncRestReady && !hardwareAuthPendingApproval &&
           (!hasPolledOnce || configSyncRequested || ((unsigned long)(syncNow - lastConfigPoll) >= CONFIG_SYNC_INTERVAL_MS))) {
         configSyncRequested = false;
         lastConfigPoll = millis();
@@ -2536,7 +2571,8 @@ void backgroundNetworkTask(void* pvParameters) {
         pumpGpsStream();
       }
       syncNow = millis();
-      if (WiFi.status() == WL_CONNECTED && restAuthReady && !hardwareAuthPendingApproval &&
+      syncRestReady = hasHmacGatewayConfigured() || (deviceIdToken.length() > 0);
+      if (WiFi.status() == WL_CONNECTED && syncRestReady && !hardwareAuthPendingApproval &&
           (!hasPolledOnce || ((unsigned long)(syncNow - lastCommandPoll) >= effectiveCmdInterval))) {
         lastCommandPoll = syncNow;
         if (pollPendingCommands(netClient, gatewayClient)) {
@@ -2565,8 +2601,13 @@ void backgroundNetworkTask(void* pvParameters) {
         ? (unsigned long)GPS_ACTIVE_INTERVAL_MS
         : (unsigned long)GPS_STATIONARY_INTERVAL_MS;
 
+    if (WiFi.status() == WL_CONNECTED && !hasHmacGatewayConfigured() &&
+        deviceIdToken.length() == 0) {
+      ensureDeviceFirebaseAuth();
+    }
+    bool gpsRestReady = hasHmacGatewayConfigured() || (deviceIdToken.length() > 0);
     unsigned long gpsNow = millis();
-    if (WiFi.status() == WL_CONNECTED && restAuthReady && !hardwareAuthPendingApproval && gpsFixSnap &&
+    if (WiFi.status() == WL_CONNECTED && gpsRestReady && !hardwareAuthPendingApproval && gpsFixSnap &&
         (!hasPolledOnce || ((unsigned long)(gpsNow - lastGpsPush) >= effectiveGpsInterval))) {
       lastGpsPush = gpsNow;
       String timestamp = getIso8601Timestamp();
@@ -2628,7 +2669,8 @@ void backgroundNetworkTask(void* pvParameters) {
       pumpGpsStream();
     }
 
-    if (WiFi.status() == WL_CONNECTED && restAuthReady) {
+    bool finalRestReady = hasHmacGatewayConfigured() || (deviceIdToken.length() > 0);
+    if (WiFi.status() == WL_CONNECTED && finalRestReady) {
       hasPolledOnce = true;
     }
 
@@ -2672,6 +2714,11 @@ void setup() {
   if (initialSos == 0) {
     Serial.println(F("⚠️ WARNING: SOS Button pin 33 is LOW on boot! Check wiring."));
   }
+  lastSosState = initialSos;
+  int bootRainRaw = analogRead(PIN_RAIN_AO);
+  int bootRainDo  = digitalRead(PIN_RAIN_DO);
+  Serial.printf("[INIT] Rain Sensor AO(GPIO34)=%d, DO(GPIO35)=%d (Dry expects AO>3500 & DO=1)\n",
+                bootRainRaw, bootRainDo);
 
   // --- Boot Confirmation: Staggered Sound THEN Haptic (prevents power sag) ---
   Serial.println(F("[INIT] Testing SFM-27 buzzer (D23) & vibration motor (D26)..."));
@@ -2700,11 +2747,11 @@ void setup() {
   // Configure SNTP for automatic network time synchronization (UTC)
   configTime(0, 0, "pool.ntp.org", "time.google.com");
 
-  // Launch Background Network Engine on Core 0 (12KB stack for mbedTLS + HTTPClient)
+  // Launch Background Network Engine on Core 0 (16KB stack for mbedTLS + HTTPClient)
   xTaskCreatePinnedToCore(
     backgroundNetworkTask,
     "NetworkTask",
-    12288,
+    16384,
     NULL,
     1,
     NULL,

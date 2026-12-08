@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -89,14 +89,15 @@ final guardianLocationStreamProvider = StreamProvider.autoDispose<Position?>((
     } catch (_) {}
 
     late final LocationSettings liveSettings;
-    if (defaultTargetPlatform == TargetPlatform.android) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       liveSettings = AndroidSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 3,
         intervalDuration: const Duration(seconds: 3),
       );
-    } else if (defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.macOS) {
+    } else if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.macOS)) {
       liveSettings = AppleSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 3,

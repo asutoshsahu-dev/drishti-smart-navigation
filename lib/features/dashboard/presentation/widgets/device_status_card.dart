@@ -113,35 +113,45 @@ class DeviceStatusCard extends ConsumerWidget {
                                 device.deviceId,
                               );
                             },
-                            borderRadius: BorderRadius.circular(6),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
+                            borderRadius: BorderRadius.circular(10),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
                               ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryFor(isDark)
-                                    .withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.swap_horiz_rounded,
-                                    size: 13,
-                                    color: AppColors.primaryFor(isDark),
+                              child: Center(
+                                widthFactor: 1.0,
+                                heightFactor: 1.0,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
                                   ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    'Switch',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.primaryFor(isDark),
-                                    ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryFor(isDark)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
-                                ],
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.swap_horiz_rounded,
+                                        size: 13,
+                                        color: AppColors.primaryFor(isDark),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        'Switch',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.primaryFor(isDark),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),

@@ -215,8 +215,11 @@ exports.ingestTelemetry = onRequest(
       res.status(400).json({ error: 'invalid_location_payload' });
       return;
     }
-    const locLat = Number(body.location.latitude);
-    const locLng = Number(body.location.longitude);
+    const hasLocNums =
+      typeof body.location.latitude === 'number' &&
+      typeof body.location.longitude === 'number';
+    const locLat = hasLocNums ? body.location.latitude : Number.NaN;
+    const locLng = hasLocNums ? body.location.longitude : Number.NaN;
     if (isValidCoord(locLat, locLng)) {
       const rawAcc = body.location.accuracyMeters === undefined || body.location.accuracyMeters === null
         ? 5.0
@@ -246,8 +249,10 @@ exports.ingestTelemetry = onRequest(
       const evtType = String(evt.type || '').toUpperCase();
       if (!['SOS', 'WATER_DETECTED'].includes(evtType)) continue;
       const evtRef = deviceRef.collection('events').doc();
-      const evtLat = Number(evt.latitude);
-      const evtLng = Number(evt.longitude);
+      const hasEvtNums =
+        typeof evt.latitude === 'number' && typeof evt.longitude === 'number';
+      const evtLat = hasEvtNums ? evt.latitude : Number.NaN;
+      const evtLng = hasEvtNums ? evt.longitude : Number.NaN;
       const hasValidCoords = evt.locationValid !== false && isValidCoord(evtLat, evtLng);
       const rawEvtAcc = evt.accuracyMeters === undefined || evt.accuracyMeters === null
         ? 8.0

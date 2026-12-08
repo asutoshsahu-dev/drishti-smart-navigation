@@ -199,15 +199,17 @@ Future<bool?> showAppConfirmDialog({
           ),
         ],
       ),
-      content: customContent ??
-          Text(
-            message,
-            style: TextStyle(
-              fontSize: 13.5,
-              height: 1.45,
-              color: isDark ? AppColors.slate300 : AppColors.slate600,
+      content: SingleChildScrollView(
+        child: customContent ??
+            Text(
+              message,
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.45,
+                color: isDark ? AppColors.slate300 : AppColors.slate600,
+              ),
             ),
-          ),
+      ),
       actions: [
         Builder(
           builder: (actionCtx) {

@@ -193,6 +193,16 @@ class GroqVisionService implements VisionAnalyzer {
     return totalMs.ceil().clamp(500, 30000);
   }
 
+  static Map<String, dynamic>? _asJsonMap(Object? value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return value.map((k, v) => MapEntry(k.toString(), v));
+    }
+    return null;
+  }
+
+  static String? _asString(Object? value) => value is String ? value : null;
+
   int? _parseRetryAfterMs(http.Response response) {
     final headerRetry = _parseGroqDurationMs(response.headers['retry-after']);
     if (headerRetry != null) return headerRetry;
@@ -204,8 +214,9 @@ class GroqVisionService implements VisionAnalyzer {
 
     try {
       final bodyText = utf8.decode(response.bodyBytes);
-      final parsed = jsonDecode(bodyText) as Map<String, dynamic>;
-      final msg = (parsed['error']?['message'] as String?) ?? '';
+      final parsed = _asJsonMap(jsonDecode(bodyText));
+      final err = _asJsonMap(parsed?['error']);
+      final msg = _asString(err?['message']) ?? '';
       final sec = extractCooldownSeconds(msg);
       if (sec != null) return (sec * 1000).clamp(500, 30000);
     } catch (_) {}
@@ -288,7 +299,7 @@ class GroqVisionService implements VisionAnalyzer {
     required bool isHindi,
     bool isModeRequest = false,
   }) async {
-    var activeModel = payload['model'] as String;
+    var activeModel = _asString(payload['model']) ?? primaryModel;
     var activePayload = payload;
 
     Future<http.Response> send(Map<String, dynamic> bodyPayload) {
@@ -432,11 +443,11 @@ class GroqVisionService implements VisionAnalyzer {
     String apiMsg = '';
     String failedGen = '';
     try {
-      final parsed = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-      final err = parsed['error'] as Map<String, dynamic>?;
-      code = (err?['code'] as String?) ?? '';
-      apiMsg = (err?['message'] as String?) ?? '';
-      failedGen = (err?['failed_generation'] as String?) ?? '';
+      final parsed = _asJsonMap(jsonDecode(utf8.decode(response.bodyBytes)));
+      final err = _asJsonMap(parsed?['error']);
+      code = _asString(err?['code']) ?? '';
+      apiMsg = _asString(err?['message']) ?? '';
+      failedGen = _asString(err?['failed_generation']) ?? '';
     } catch (_) {}
 
     // 1. Salvage usable JSON/text directly from failed_generation (avoids extra TPM burn)
@@ -492,9 +503,11 @@ class GroqVisionService implements VisionAnalyzer {
         final retryResp = await send(retryPayload);
         if (retryResp.statusCode == 400) {
           try {
-            final parsed2 =
-                jsonDecode(utf8.decode(retryResp.bodyBytes)) as Map<String, dynamic>;
-            final fg2 = (parsed2['error']?['failed_generation'] as String?) ?? '';
+            final parsed2 = _asJsonMap(
+              jsonDecode(utf8.decode(retryResp.bodyBytes)),
+            );
+            final err2 = _asJsonMap(parsed2?['error']);
+            final fg2 = _asString(err2?['failed_generation']) ?? '';
             if (fg2.trim().isNotEmpty) {
               final synthetic2 = _tryBuildRecoveredResponse(
                 fg2,
@@ -609,10 +622,10 @@ class GroqVisionService implements VisionAnalyzer {
       if (v != null) extracted[m.group(1)!] = v;
     }
 
-    final primary = (extracted['spoken_alert'] as String?) ??
-        (extracted['spoken_summary'] as String?) ??
-        (extracted['text'] as String?) ??
-        (extracted['scene_description'] as String?);
+    final primary = _asString(extracted['spoken_alert']) ??
+        _asString(extracted['spoken_summary']) ??
+        _asString(extracted['text']) ??
+        _asString(extracted['scene_description']);
     if (primary == null || primary.trim().length < 6) {
       return null;
     }
@@ -811,10 +824,10 @@ class GroqVisionService implements VisionAnalyzer {
     String apiMsg = '';
     String apiCode = '';
     try {
-      final parsed = jsonDecode(bodyText) as Map<String, dynamic>;
-      final err = parsed['error'] as Map<String, dynamic>?;
-      apiMsg = (err?['message'] as String?) ?? '';
-      apiCode = (err?['code'] as String?) ?? '';
+      final parsed = _asJsonMap(jsonDecode(bodyText));
+      final err = _asJsonMap(parsed?['error']);
+      apiMsg = _asString(err?['message']) ?? '';
+      apiCode = _asString(err?['code']) ?? '';
     } catch (_) {}
 
     if (statusCode == 401) {
@@ -936,14 +949,15 @@ class GroqVisionService implements VisionAnalyzer {
   Map<String, dynamic>? _extractJson(String raw) {
     final cleaned = _stripThinkingAndFences(raw);
     try {
-      return jsonDecode(cleaned) as Map<String, dynamic>;
-    } catch (_) {
-      final match = RegExp(r'\{[\s\S]*\}').firstMatch(cleaned);
-      if (match != null) {
-        try {
-          return jsonDecode(match.group(0)!) as Map<String, dynamic>;
-        } catch (_) {}
-      }
+      final decodedMap = _asJsonMap(jsonDecode(cleaned));
+      if (decodedMap != null) return decodedMap;
+    } catch (_) {}
+    final match = RegExp(r'\{[\s\S]*\}').firstMatch(cleaned);
+    if (match != null) {
+      try {
+        final decodedMap = _asJsonMap(jsonDecode(match.group(0)!));
+        if (decodedMap != null) return decodedMap;
+      } catch (_) {}
     }
     return null;
   }

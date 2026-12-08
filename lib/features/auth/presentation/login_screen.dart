@@ -206,10 +206,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           icon: const Icon(Icons.copy_rounded, size: 18),
           color: accentColor,
           onPressed: () {
+            final snackDark =
+                Theme.of(context).brightness == Brightness.dark;
             Clipboard.setData(ClipboardData(text: copyValue));
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(snackMessage),
+                content: Text(
+                  snackMessage,
+                  style: TextStyle(
+                    color: AppColors.onPrimaryFor(snackDark),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 backgroundColor: accentColor,
                 behavior: SnackBarBehavior.floating,
                 shape: RoundedRectangleBorder(
@@ -466,10 +474,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 },
                           style: TextButton.styleFrom(
                             foregroundColor: AppColors.primaryFor(isDark),
-                            minimumSize: const Size(48, 40),
+                            minimumSize: const Size(48, 48),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
-                              vertical: 6,
+                              vertical: 8,
                             ),
                           ),
                           icon: const Icon(Icons.home_outlined, size: 17),
@@ -564,43 +572,56 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 // ── Error Banner (if any) ─────────────────────────
                                 if (authState.errorMessage != null) ...[
                                   const SizedBox(height: 12),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 10,
-                                    ),
-                                    margin: const EdgeInsets.only(bottom: 12),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.dangerLight,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(color: AppColors.dangerBorder),
-                                    ),
-                                  child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Padding(
-                                        padding: EdgeInsets.only(top: 2),
-                                        child: Icon(
-                                          Icons.error_outline_rounded,
-                                          color: AppColors.danger,
-                                          size: 18,
+                                  Builder(
+                                    builder: (context) {
+                                      final errColor = AppColors.dangerFor(isDark);
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 10,
                                         ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          authState.errorMessage!,
-                                          style: const TextStyle(
-                                            color: AppColors.danger,
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w600,
+                                        margin: const EdgeInsets.only(bottom: 12),
+                                        decoration: BoxDecoration(
+                                          color: isDark
+                                              ? AppColors.dangerSurfaceDark
+                                              : AppColors.dangerLight,
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: isDark
+                                                ? errColor.withValues(alpha: 0.45)
+                                                : AppColors.dangerBorder,
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 2),
+                                              child: Icon(
+                                                Icons.error_outline_rounded,
+                                                color: errColor,
+                                                size: 18,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                authState.errorMessage!,
+                                                style: TextStyle(
+                                                  color: errColor,
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
                                   ),
-                                ),
-                              ],
+                                ],
 
                                 SizedBox(height: isCompactHeight ? 14 : 18),
 
@@ -684,8 +705,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                           : 'Hide password',
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(
-                                        minWidth: 40,
-                                        minHeight: 40,
+                                        minWidth: 48,
+                                        minHeight: 48,
                                       ),
                                       splashColor: Colors.transparent,
                                       highlightColor: Colors.transparent,
@@ -808,72 +829,92 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             // ── 4. PRIMARY SIGN IN AS GUARDIAN BUTTON ────────
                             Semantics(
                               button: true,
+                              excludeSemantics: true,
+                              enabled: !isLoading,
                               label: 'Sign In as Guardian',
-                              child: GestureDetector(
-                              onTapDown: (_) => setState(() => _isButtonPressed = true),
-                              onTapUp: (_) => setState(() => _isButtonPressed = false),
-                              onTapCancel: () => setState(() => _isButtonPressed = false),
-                              onTap: isLoading ? null : _handleLogin,
                               child: AnimatedScale(
-                                scale: _isButtonPressed ? 0.98 : 1.0,
-                                duration: const Duration(milliseconds: 100),
+                                scale: ((MediaQuery.maybeDisableAnimationsOf(
+                                                context) !=
+                                            true) &&
+                                        _isButtonPressed &&
+                                        !isLoading)
+                                    ? 0.98
+                                    : 1.0,
+                                duration: (MediaQuery.maybeDisableAnimationsOf(
+                                            context) ==
+                                        true)
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 100),
                                 curve: Curves.easeOut,
-                                child: Container(
-                                  height: isCompactHeight ? 48 : 52,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryFor(isDark),
+                                child: Material(
+                                  color: AppColors.primaryFor(isDark),
+                                  borderRadius: BorderRadius.circular(16),
+                                  elevation: isDark ? 0 : 2,
+                                  shadowColor: isDark
+                                      ? Colors.transparent
+                                      : AppColors.primaryFor(isDark)
+                                          .withValues(alpha: 0.25),
+                                  child: InkWell(
                                     borderRadius: BorderRadius.circular(16),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: AppColors.primaryFor(isDark)
-                                            .withValues(alpha: 0.22),
-                                        blurRadius: 14,
-                                        offset: const Offset(0, 5),
-                                      ),
-                                    ],
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: isLoading
-                                      ? SizedBox(
-                                          width: 22,
-                                          height: 22,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.5,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                              AppColors.onPrimaryFor(isDark),
-                                            ),
-                                          ),
-                                        )
-                                      : FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                'Sign In as Guardian',
-                                                style: TextStyle(
-                                                  color:
-                                                      AppColors.onPrimaryFor(isDark),
-                                                  fontSize: 15.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  letterSpacing: 0.3,
+                                    onTapDown: isLoading
+                                        ? null
+                                        : (_) => setState(
+                                            () => _isButtonPressed = true),
+                                    onTapUp: (_) => setState(
+                                        () => _isButtonPressed = false),
+                                    onTapCancel: () => setState(
+                                        () => _isButtonPressed = false),
+                                    onTap: isLoading ? null : _handleLogin,
+                                    child: Container(
+                                      height: isCompactHeight ? 48 : 52,
+                                      alignment: Alignment.center,
+                                      child: isLoading
+                                          ? SizedBox(
+                                              width: 22,
+                                              height: 22,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.5,
+                                                valueColor:
+                                                    AlwaysStoppedAnimation<
+                                                      Color
+                                                    >(
+                                                  AppColors.onPrimaryFor(
+                                                      isDark),
                                                 ),
                                               ),
-                                              const SizedBox(width: 8),
-                                              Icon(
-                                                Icons.arrow_forward_rounded,
-                                                color: AppColors.onPrimaryFor(
-                                                    isDark),
-                                                size: 19,
+                                            )
+                                          : FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Text(
+                                                    'Sign In as Guardian',
+                                                    style: TextStyle(
+                                                      color: AppColors
+                                                          .onPrimaryFor(isDark),
+                                                      fontSize: 15.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      letterSpacing: 0.3,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Icon(
+                                                    Icons
+                                                        .arrow_forward_rounded,
+                                                    color: AppColors
+                                                        .onPrimaryFor(isDark),
+                                                    size: 19,
+                                                  ),
+                                                ],
                                               ),
-                                            ],
-                                          ),
-                                        ),
+                                            ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
                             ),
                             SizedBox(height: isCompactHeight ? 12 : 16),
 
@@ -894,36 +935,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                               '/register',
                                             );
                                           },
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 8,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
                                       ),
-                                      child: Wrap(
-                                        alignment: WrapAlignment.center,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          Text(
-                                            "Don't have an account? ",
-                                            style: TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w500,
-                                              color: isDark
-                                                  ? AppColors.slate400
-                                                  : AppColors.slate700,
-                                            ),
+                                      child: Center(
+                                        widthFactor: 1.0,
+                                        heightFactor: 1.0,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 8,
                                           ),
-                                          Text(
-                                            'Register Now',
-                                            style: TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w700,
-                                              color:
-                                                  AppColors.primaryFor(isDark),
-                                            ),
+                                          child: Wrap(
+                                            alignment: WrapAlignment.center,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            children: [
+                                              Text(
+                                                "Don't have an account? ",
+                                                style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: isDark
+                                                      ? AppColors.slate400
+                                                      : AppColors.slate700,
+                                                ),
+                                              ),
+                                              Text(
+                                                'Register Now',
+                                                style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.primaryFor(
+                                                    isDark,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                        ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1157,10 +1209,13 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
                   elevation: 0,
                 ),
                 child: _isSending
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.onPrimaryFor(isDark),
+                        ),
                       )
                     : const Text(
                         'Send Password Reset Email',

@@ -419,16 +419,11 @@ class _SmartNavigationAppState extends ConsumerState<SmartNavigationApp>
         }
         final device = next.value;
         final owner = device?.ownerUid?.trim() ?? '';
-        final prevDevice = prev?.value;
-        final hadPriorAccess = prevDevice != null &&
-            ((prevDevice.ownerUid?.trim().isNotEmpty ?? false) ||
-                (currentUser != null &&
-                    prevDevice.authorizedUids.contains(currentUser.uid)));
         if (device != null &&
             currentUser != null &&
+            currentUser.pairedDeviceIds.contains(device.deviceId) &&
             owner != currentUser.uid &&
-            !device.authorizedUids.contains(currentUser.uid) &&
-            (owner.isNotEmpty || hadPriorAccess)) {
+            !device.authorizedUids.contains(currentUser.uid)) {
           if (_unpairingRemovedDeviceIds.add(device.deviceId)) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;

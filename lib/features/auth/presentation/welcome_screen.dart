@@ -309,25 +309,39 @@ class WelcomeScreen extends StatelessWidget {
                                     children: [
                                       Semantics(
                                         button: true,
+                                        excludeSemantics: true,
                                         label:
                                             'Legal and Privacy policy button. Tap to view terms of service and privacy policy.',
                                         child: InkWell(
                                           onTap: () => context.push('/legal'),
                                           borderRadius:
-                                              BorderRadius.circular(6),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 4,
+                                              BorderRadius.circular(8),
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              minWidth: 48,
+                                              minHeight: 48,
                                             ),
-                                            child: Text(
-                                              'Legal & Privacy',
-                                              style: TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: isDark
-                                                    ? Colors.white
-                                                    : Colors.black,
+                                            child: Center(
+                                              widthFactor: 1,
+                                              heightFactor: 1,
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 12,
+                                                  vertical: 12,
+                                                ),
+                                                child: Text(
+                                                  'Legal & Privacy',
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: isDark
+                                                        ? AppColors
+                                                            .textPrimaryDark
+                                                        : AppColors
+                                                            .textPrimaryLight,
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -491,109 +505,122 @@ class _RoleEntryCardState extends State<_RoleEntryCard> {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       label: widget.semanticLabel,
       button: true,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _isPressed = true),
-        onTapUp: (_) => setState(() => _isPressed = false),
-        onTapCancel: () => setState(() => _isPressed = false),
-        onTap: () {
-          if (widget.heavyHaptic) {
-            HapticFeedback.heavyImpact();
-          } else {
-            HapticFeedback.lightImpact();
-          }
-          widget.onPressed();
-        },
-        child: AnimatedScale(
-          scale: _isPressed ? 0.98 : 1.0,
-          duration: const Duration(milliseconds: 100),
-          curve: Curves.easeOut,
-          child: Container(
-            constraints: BoxConstraints(minHeight: widget.minHeight),
-            decoration: BoxDecoration(
-              color: widget.backgroundColor,
-              gradient: widget.gradient,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: widget.borderColor,
-                width: 1.2,
-              ),
-              boxShadow: widget.boxShadow,
+      child: AnimatedScale(
+        scale: (!reduceMotion && _isPressed) ? 0.98 : 1.0,
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 100),
+        curve: Curves.easeOut,
+        child: Container(
+          constraints: BoxConstraints(minHeight: widget.minHeight),
+          decoration: BoxDecoration(
+            color: widget.backgroundColor,
+            gradient: widget.gradient,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: widget.borderColor,
+              width: 1.2,
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: widget.iconBadgeColor,
-                    shape: BoxShape.circle,
-                    border: widget.iconBadgeBorder,
-                  ),
-                  child: Icon(
-                    widget.icon,
-                    color: widget.accentColor,
-                    size: widget.iconSize,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        widget.title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.1,
-                        ),
-                        maxLines: 2,
-                        softWrap: true,
-                        overflow: TextOverflow.ellipsis,
+            boxShadow: widget.boxShadow,
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              splashColor: widget.accentColor.withValues(alpha: isDark ? 0.16 : 0.12),
+              highlightColor: widget.accentColor.withValues(alpha: 0.08),
+              onTapDown: (_) => setState(() => _isPressed = true),
+              onTapUp: (_) => setState(() => _isPressed = false),
+              onTapCancel: () => setState(() => _isPressed = false),
+              onTap: () {
+                if (widget.heavyHaptic) {
+                  HapticFeedback.heavyImpact();
+                } else {
+                  HapticFeedback.lightImpact();
+                }
+                widget.onPressed();
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: widget.iconBadgeColor,
+                        shape: BoxShape.circle,
+                        border: widget.iconBadgeBorder,
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        widget.subtitle,
-                        style: const TextStyle(
-                          color: AppColors.primary100,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 2,
-                        softWrap: true,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: widget.iconBadgeColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Transform.translate(
-                      offset: const Offset(0.5, 1.2),
                       child: Icon(
-                        Icons.arrow_forward_rounded,
+                        widget.icon,
                         color: widget.accentColor,
-                        size: 20,
+                        size: widget.iconSize,
                       ),
                     ),
-                  ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            widget.title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.1,
+                            ),
+                            maxLines: 2,
+                            softWrap: true,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            widget.subtitle,
+                            style: const TextStyle(
+                              color: AppColors.primary100,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 2,
+                            softWrap: true,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: widget.iconBadgeColor,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Transform.translate(
+                          offset: const Offset(0.5, 1.2),
+                          child: Icon(
+                            Icons.arrow_forward_rounded,
+                            color: widget.accentColor,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

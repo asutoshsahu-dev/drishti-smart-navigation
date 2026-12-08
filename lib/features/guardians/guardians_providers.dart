@@ -416,7 +416,9 @@ class GuardiansNotifier extends Notifier<List<GuardianMember>> {
             role: m.isPrimary ? GuardianRole.primary : role,
             canManageSettings: m.isPrimary
                 ? true
-                : (role ?? m.role) != GuardianRole.emergencyOnly,
+                : (role != null && role != m.role
+                    ? role != GuardianRole.emergencyOnly
+                    : m.canManageSettings),
           )
         else
           m,

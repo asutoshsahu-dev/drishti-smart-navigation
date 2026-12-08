@@ -1,4 +1,4 @@
-# Drishti Smart Navigation Cane (`DRISHTI_101`)
+# Drishti Smart Navigation Cane (`DRISHTI_101`) — `v1.5.20+38`
 
 > Assistive mobility, live GPS tracking, safe-zone geofencing, emergency SOS dispatch, and bilingual (English / Hindi) Vision Assist ecosystem pairing an **ESP32 smart cane** with a **Flutter Android app** and **Firebase backend**.
 
@@ -7,13 +7,14 @@
 ## Table of Contents
 
 1. [System Architecture](#system-architecture)
-2. [Hardware Requirements & Wiring](#hardware-requirements--wiring)
-3. [Software, SDKs & Dependencies](#software-sdks--dependencies)
-4. [Mobile Permissions & Device Requirements](#mobile-permissions--device-requirements)
-5. [Security & Demo Key Configuration](#security--demo-key-configuration)
-6. [Setup, Build, Flash & Deploy](#setup-build-flash--deploy)
-7. [Verification & Tests](#verification--tests)
-8. [Disclaimer](#disclaimer)
+2. [Recent Updates (`v1.5.19+37` – `v1.5.20+38`)](#recent-updates-v151937--v152038)
+3. [Hardware Requirements & Wiring](#hardware-requirements--wiring)
+4. [Software, SDKs & Dependencies](#software-sdks--dependencies)
+5. [Mobile Permissions & Device Requirements](#mobile-permissions--device-requirements)
+6. [Security & Demo Key Configuration](#security--demo-key-configuration)
+7. [Setup, Build, Flash & Deploy](#setup-build-flash--deploy)
+8. [Verification & Tests](#verification--tests)
+9. [Disclaimer](#disclaimer)
 
 ---
 
@@ -53,6 +54,17 @@
 **Dual Backend Support:**
 - **Blaze Plan (Recommended):** ESP32 signs requests with **HMAC-SHA256** (`ingestTelemetry` / `ackCommand`), server-side `onLocationCreated` evaluates geofences authoritatively, and Cloud Functions dispatch data-only high-priority FCM wake-ups.
 - **Spark Plan Fallback:** ESP32 provisions a per-device Firebase Auth account via NVS (`deviceAuthUid`), requests primary owner approval in `/authRequests`, and writes telemetry directly via authenticated Firestore REST while the guardian app evaluates geofence transitions locally.
+
+*(Platform scope: built and configured for **Android**; no iOS or Web targets are currently active.)*
+
+---
+
+## Recent Updates (`v1.5.19+37` – `v1.5.20+38`)
+
+- **Mapping & Geofencing Reliability:** Updated to `flutter_map ^8.3.2` (`RichAttributionWidget`), refactored `LiveMapScreen` overlay stacking with `LayoutBuilder`, hid the Google Maps SDK toggle when `GOOGLE_MAPS_API_KEY` is unconfigured, deduplicated single outside GPS fixes in `GeofenceEngineNotifier` across zone re-emissions, guarded async `_reverseGeocode` responses against stale overwrites and manual zone-label edits, and hardened Cloud Function coordinate validation against `null`/`""`/boolean coercion.
+- **Emergency SOS & Accessibility:** Added an unpaired-device guard and error handling to Assistive Vision SOS triggers, fixed async SOS acceptance confirmation/error `SnackBar` context scoping and `320dp` `@ 1.50x` text-scale overflows in `MultipleGuardiansScreen` (`_SosCoordinationBanner` and `_GuardianCard`), enforced WCAG AA (`>= 4.5:1`) contrast across Light/Dark themes and SnackBars, and standardized `>= 48x48dp` interactive tap targets app-wide.
+- **ESP32 Firmware & Auth Hardening:** Added `2.5s` boot grace and multi-sample SOS GPIO33 EMI debouncing, refined FC-37 rain sensor digital threshold gating (`AO <= 3500`), cleared stale NVS UIDs on `EMAIL_EXISTS`, and ensured Spark Auth token readiness prior to GPS/command/config REST syncs.
+- **Automated Verification:** Expanded the suite to **256 Flutter tests** (`flutter test`, including [audit_regression_test.dart](test/audit_regression_test.dart)) and **13 Cloud Functions unit tests** (`node --test geofence_and_hmac.test.js`). See [CHANGELOG.md](CHANGELOG.md) for the complete release history.
 
 ---
 
@@ -100,7 +112,7 @@
 
 | Layer | Required Tooling & Versions |
 | :--- | :--- |
-| **Flutter & Dart** | Flutter SDK `>= 3.47.0`, Dart SDK `^3.13.1` (`pubspec.yaml`, `flutter_lints ^6.0.0`) |
+| **Flutter & Dart** | Flutter SDK `>= 3.44.0` (verified on Flutter `3.47.1`), Dart SDK `^3.12.0` (`pubspec.yaml`, `flutter_lints ^6.0.0`) |
 | **Android Build Chain** | Android SDK `compileSdk 37`, `minSdk >= 24`, JDK **17**, Gradle **9.3.1**, AGP **9.1.0**, Kotlin **2.4.0** |
 | **ESP32 Firmware** | **Arduino IDE 2.x** (or Arduino CLI) with **ESP32 Arduino Core 3.x** + `TinyGPSPlus` library |
 | **Cloud Backend** | **Node.js 22**, **Firebase CLI** (`firebase-tools`), Firebase project (Auth + Firestore + optional Blaze Functions v2) |
@@ -108,11 +120,11 @@
 
 ### Flutter Packages (`pubspec.yaml`)
 
-- **State & Navigation:** `flutter_riverpod ^3.4.3`, `go_router ^18.1.5`
-- **Firebase:** `firebase_core ^5.2.0`, `firebase_auth ^7.1.0`, `cloud_firestore ^7.2.0`, `firebase_messaging ^17.1.0`
-- **Maps & Location:** `flutter_map ^8.4.0`, `latlong2 ^0.10.1`, `google_maps_flutter ^2.20.0`, `geolocator ^14.1.2`
-- **Camera, Audio & Alerts:** `camera ^0.12.2`, `flutter_tts ^4.2.5`, `vibration ^3.2.1`, `flutter_local_notifications ^23.0.4`
-- **Storage, Networking & Utilities:** `shared_preferences ^2.3.2`, `http ^1.2.2`, `url_launcher ^6.3.0`, `intl ^0.20.3`, `uuid ^4.5.1`
+- **State & Navigation:** `flutter_riverpod ^3.4.3`, `go_router ^18.1.2`
+- **Firebase:** `firebase_core ^5.1.0`, `firebase_auth ^7.0.1`, `cloud_firestore ^7.1.0`, `firebase_messaging ^17.0.1`
+- **Maps & Location:** `flutter_map ^8.3.2`, `latlong2 ^0.10.1`, `google_maps_flutter ^2.18.1`, `geolocator ^14.1.2`
+- **Camera, Audio & Alerts:** `camera ^0.12.2`, `flutter_tts ^4.2.5`, `vibration ^3.2.1`, `flutter_local_notifications ^23.0.2`
+- **Storage, Networking & Utilities:** `shared_preferences ^2.3.2`, `http ^1.2.2`, `url_launcher ^6.3.0`, `intl ^0.20.2`, `uuid ^4.5.1`
 
 ### Native Android SDKs (`android/app/build.gradle.kts`)
 
@@ -248,18 +260,16 @@ Run all project verification checks locally:
 # Dart & Flutter static analysis
 flutter analyze --no-pub
 
-# Flutter unit and widget test suite (232 tests)
+# Flutter unit and widget test suite (256 tests)
 flutter test --no-pub -r compact
 
-# Cloud Functions HMAC & geofence unit tests (12 tests)
+# Cloud Functions HMAC & geofence unit tests (13 tests)
 Push-Location functions
 node --test geofence_and_hmac.test.js
 Pop-Location
 
-# Android native Kotlin plugin compilation
-Push-Location android
-.\gradlew.bat :app:compileDebugKotlin --offline
-Pop-Location
+# Android debug APK compilation
+flutter build apk --debug
 ```
 
 ---

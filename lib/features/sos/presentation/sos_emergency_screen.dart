@@ -299,7 +299,11 @@ class _SosEmergencyScreenState extends ConsumerState<SosEmergencyScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -312,19 +316,20 @@ class _SosEmergencyScreenState extends ConsumerState<SosEmergencyScreen> {
                   children: [
                     Icon(Icons.circle, size: 8, color: Colors.white),
                     SizedBox(width: 6),
-                    Text(
-                      'DISTRESS ALERT ACTIVE',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.8,
+                    Flexible(
+                      child: Text(
+                        'DISTRESS ALERT ACTIVE',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.8,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 decoration: BoxDecoration(
@@ -339,7 +344,14 @@ class _SosEmergencyScreenState extends ConsumerState<SosEmergencyScreen> {
                   ],
                 ),
                 child: Text(
-                  event.status.name.toUpperCase(),
+                  switch (event.status) {
+                    SosStatus.triggered => 'TRIGGERED',
+                    SosStatus.alertSent => 'ALERT SENT',
+                    SosStatus.acknowledged => 'ACKNOWLEDGED',
+                    SosStatus.responding => 'RESPONDING',
+                    SosStatus.resolved => 'RESOLVED',
+                    SosStatus.closed => 'CLOSED',
+                  },
                   style: const TextStyle(
                     color: AppColors.danger600,
                     fontWeight: FontWeight.w900,
@@ -421,9 +433,12 @@ class _SosEmergencyScreenState extends ConsumerState<SosEmergencyScreen> {
     final accLabel = hasValidCoords
         ? '±${event.accuracyMeters.toStringAsFixed(0)}m accuracy'
         : 'GPS fix pending';
-    final callLabel = callTarget != null
-        ? 'Call ${callTarget.name.split(' ').first}'
-        : 'Call 112';
+    final callFirstName = callTarget?.name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .firstWhere((s) => s.isNotEmpty, orElse: () => 'Guardian');
+    final callLabel =
+        callFirstName != null ? 'Call $callFirstName' : 'Call 112';
     final callPhone = callTarget?.phone ?? '112';
 
     return NeumorphicCard(
@@ -508,45 +523,48 @@ class _SosEmergencyScreenState extends ConsumerState<SosEmergencyScreen> {
           InkWell(
             onTap: () => context.push('/map'),
             borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.surfaceRaisedDark
-                    : AppColors.surfaceInsetLight,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                decoration: BoxDecoration(
                   color: isDark
-                      ? AppColors.cardBorderDark
-                      : AppColors.cardBorderLight,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.map_rounded,
-                    size: 18,
-                    color: AppColors.primaryFor(isDark),
+                      ? AppColors.surfaceRaisedDark
+                      : AppColors.surfaceInsetLight,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isDark
+                        ? AppColors.cardBorderDark
+                        : AppColors.cardBorderLight,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      hasValidCoords
-                          ? 'Open Live Tracking Map Preview'
-                          : 'Open Live Map (Awaiting Fix)',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryFor(isDark),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.map_rounded,
+                      size: 18,
+                      color: AppColors.primaryFor(isDark),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        hasValidCoords
+                            ? 'Open Live Tracking Map Preview'
+                            : 'Open Live Map (Awaiting Fix)',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryFor(isDark),
+                        ),
                       ),
                     ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: AppColors.primaryFor(isDark),
-                  ),
-                ],
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.primaryFor(isDark),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -732,45 +750,58 @@ class _SosEmergencyScreenState extends ConsumerState<SosEmergencyScreen> {
     final step4Done = event.isResolved || event.isClosed;
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildStepNode(
-          label: 'Triggered',
-          isDone: step1Done,
-          isActive: event.isTriggered || event.isAlertSent,
-          isDark: isDark,
-          isEmergencyActive: isEmergencyActive,
-          isFinalResolvedStep: false,
+        Expanded(
+          flex: 2,
+          child: _buildStepNode(
+            label: 'Triggered',
+            isDone: step1Done,
+            isActive: event.isTriggered || event.isAlertSent,
+            isDark: isDark,
+            isEmergencyActive: isEmergencyActive,
+            isFinalResolvedStep: false,
+          ),
         ),
         _buildStepTrack(isDone: step2Done, isDark: isDark, isEmergencyActive: isEmergencyActive),
-        _buildStepNode(
-          label: 'Acknowledged',
-          isDone: step2Done,
-          isActive: event.isAcknowledged,
-          isDark: isDark,
-          isEmergencyActive: isEmergencyActive,
-          isFinalResolvedStep: false,
+        Expanded(
+          flex: 2,
+          child: _buildStepNode(
+            label: 'Acknowledged',
+            isDone: step2Done,
+            isActive: event.isAcknowledged,
+            isDark: isDark,
+            isEmergencyActive: isEmergencyActive,
+            isFinalResolvedStep: false,
+          ),
         ),
         _buildStepTrack(isDone: step3Done, isDark: isDark, isEmergencyActive: isEmergencyActive),
-        _buildStepNode(
-          label: 'Responding',
-          isDone: step3Done,
-          isActive: event.isResponding,
-          isDark: isDark,
-          isEmergencyActive: isEmergencyActive,
-          isFinalResolvedStep: false,
+        Expanded(
+          flex: 2,
+          child: _buildStepNode(
+            label: 'Responding',
+            isDone: step3Done,
+            isActive: event.isResponding,
+            isDark: isDark,
+            isEmergencyActive: isEmergencyActive,
+            isFinalResolvedStep: false,
+          ),
         ),
         _buildStepTrack(
           isDone: step4Done,
           isDark: isDark,
           isEmergencyActive: isEmergencyActive,
         ),
-        _buildStepNode(
-          label: 'Resolved',
-          isDone: step4Done,
-          isActive: event.isResolved,
-          isDark: isDark,
-          isEmergencyActive: isEmergencyActive,
-          isFinalResolvedStep: true,
+        Expanded(
+          flex: 2,
+          child: _buildStepNode(
+            label: 'Resolved',
+            isDone: step4Done,
+            isActive: event.isResolved,
+            isDark: isDark,
+            isEmergencyActive: isEmergencyActive,
+            isFinalResolvedStep: true,
+          ),
         ),
       ],
     );

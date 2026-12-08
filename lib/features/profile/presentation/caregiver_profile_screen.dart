@@ -267,7 +267,7 @@ class _CaregiverProfileScreenState
                       _buildSettingsRow(
                         isDark: isDark,
                         icon: Icons.supervised_user_circle_rounded,
-                        iconColor: AppColors.info500,
+                        iconColor: isDark ? AppColors.info400 : AppColors.info500,
                         title: 'Family Guardian Circle',
                         trailingText: authState.isAuthenticated
                             ? _formatMemberCount(guardians.length)
@@ -304,7 +304,7 @@ class _CaregiverProfileScreenState
                       _buildSettingsRow(
                         isDark: isDark,
                         icon: Icons.history_rounded,
-                        iconColor: AppColors.warning500,
+                        iconColor: isDark ? AppColors.warning400 : AppColors.warning500,
                         title: 'SOS Incident History',
                         onTap: () => context.push('/sos/history'),
                       ),
@@ -607,12 +607,18 @@ class _CaregiverProfileScreenState
               ),
             ),
             if (trailingText != null) ...[
-              Text(
-                trailingText,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? AppColors.slate400 : AppColors.slate500,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  trailingText,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? AppColors.slate400 : AppColors.slate500,
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
@@ -813,16 +819,20 @@ class _DeletePasswordDialogState extends State<_DeletePasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final mutedColor = Theme.of(context).colorScheme.onSurfaceVariant;
     return AlertDialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
       ),
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.delete_forever_rounded, color: AppColors.danger),
-          SizedBox(width: 8),
-          Expanded(
+          Icon(
+            Icons.delete_forever_rounded,
+            color: AppColors.dangerFor(isDark),
+          ),
+          const SizedBox(width: 8),
+          const Expanded(
             child: Text(
               'Delete Account?',
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -883,7 +893,8 @@ class _DeletePasswordDialogState extends State<_DeletePasswordDialog> {
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.danger,
+            backgroundColor: AppColors.dangerFor(isDark),
+            foregroundColor: AppColors.onPrimaryFor(isDark),
           ),
           onPressed: _submit,
           child: const Text('Delete Permanently'),
@@ -1242,14 +1253,16 @@ class _EditGuardianProfileSheetState
             ? null
             : guardians.where((g) => g.id == targetUid).firstOrNull;
         if (selfGuardian != null) {
-          ref.read(guardiansListProvider.notifier).updateGuardian(
+          await ref.read(guardiansListProvider.notifier).updateGuardian(
                 id: selfGuardian.id,
                 name: requestedName,
-                phone: requestedPhone.isNotEmpty ? requestedPhone : selfGuardian.phone,
+                phone: requestedPhone,
                 email: syncedEmail,
               );
         }
       } catch (_) {}
+
+      if (!mounted) return;
 
       final message = emailPendingVerification
           ? 'Profile updated! Verification email sent to $requestedEmail.'

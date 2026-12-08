@@ -263,10 +263,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           onPressed: isLoading ? null : _skipToHomepage,
                           style: TextButton.styleFrom(
                             foregroundColor: linkColor,
-                            minimumSize: const Size(48, 40),
+                            minimumSize: const Size(48, 48),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
-                              vertical: 6,
+                              vertical: 8,
                             ),
                           ),
                           icon: const Icon(Icons.home_outlined, size: 17),
@@ -370,20 +370,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                     if (_isSuccess)
                                       _buildStatusBanner(
                                         icon: Icons.check_circle_rounded,
-                                        color: AppColors.success500,
-                                        bg: AppColors.success500
-                                            .withValues(alpha: 0.12),
-                                        border: AppColors.success500
-                                            .withValues(alpha: 0.4),
+                                        color: isDark
+                                            ? AppColors.success400
+                                            : AppColors.success500,
+                                        bg: isDark
+                                            ? AppColors.successSurfaceDark
+                                            : AppColors.successLight,
+                                        border: (isDark
+                                                ? AppColors.success400
+                                                : AppColors.success500)
+                                            .withValues(alpha: 0.45),
                                         text:
                                             'Account created! Signed in — redirecting to pair your Smart Cane...',
                                       )
                                     else if (authState.errorMessage != null)
                                       _buildStatusBanner(
                                         icon: Icons.error_outline_rounded,
-                                        color: AppColors.danger,
-                                        bg: AppColors.dangerLight,
-                                        border: AppColors.dangerBorder,
+                                        color: AppColors.dangerFor(isDark),
+                                        bg: isDark
+                                            ? AppColors.dangerSurfaceDark
+                                            : AppColors.dangerLight,
+                                        border: isDark
+                                            ? AppColors.dangerFor(isDark)
+                                                .withValues(alpha: 0.45)
+                                            : AppColors.dangerBorder,
                                         text: authState.errorMessage!,
                                       ),
 
@@ -433,166 +443,188 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                     // ── 3. PRIMARY CTA (INSTANT SPINNER) ─────
                                     Semantics(
                                       button: true,
+                                      excludeSemantics: true,
                                       enabled: !isLoading,
                                       label: _currentStep == 0
                                           ? 'Continue'
                                           : 'Complete Registration',
-                                      child: GestureDetector(
-                                      onTapDown: (_) => setState(
-                                        () => _isButtonPressed = true,
-                                      ),
-                                      onTapUp: (_) => setState(
-                                        () => _isButtonPressed = false,
-                                      ),
-                                      onTapCancel: () => setState(
-                                        () => _isButtonPressed = false,
-                                      ),
-                                      onTap: isLoading
-                                          ? null
-                                          : (_currentStep == 0
-                                              ? _goToStepTwo
-                                              : _handleRegister),
                                       child: AnimatedScale(
-                                        scale: _isButtonPressed ? 0.98 : 1.0,
-                                        duration:
-                                            const Duration(milliseconds: 100),
+                                        scale: ((MediaQuery
+                                                        .maybeDisableAnimationsOf(
+                                                            context) !=
+                                                    true) &&
+                                                _isButtonPressed &&
+                                                !isLoading)
+                                            ? 0.98
+                                            : 1.0,
+                                        duration: (MediaQuery
+                                                    .maybeDisableAnimationsOf(
+                                                        context) ==
+                                                true)
+                                            ? Duration.zero
+                                            : const Duration(milliseconds: 100),
                                         curve: Curves.easeOut,
-                                        child: Container(
-                                          height: isCompactHeight ? 48 : 52,
-                                          decoration: BoxDecoration(
-                                            color: _isSuccess
-                                                ? AppColors.success
-                                                : AppColors.primaryFor(isDark),
+                                        child: Material(
+                                          color: _isSuccess
+                                              ? AppColors.success
+                                              : AppColors.primaryFor(isDark),
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          elevation: isDark ? 0 : 2,
+                                          shadowColor: isDark
+                                              ? Colors.transparent
+                                              : (_isSuccess
+                                                      ? AppColors.success
+                                                      : AppColors.primaryFor(
+                                                          isDark))
+                                                  .withValues(alpha: 0.25),
+                                          child: InkWell(
                                             borderRadius:
                                                 BorderRadius.circular(16),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: (_isSuccess
-                                                        ? AppColors.success
-                                                        : AppColors.primaryFor(
-                                                            isDark))
-                                                    .withValues(alpha: 0.25),
-                                                blurRadius: 14,
-                                                offset: const Offset(0, 5),
-                                              ),
-                                            ],
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: isLoading
-                                              ? SizedBox(
-                                                  width: 22,
-                                                  height: 22,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                    strokeWidth: 2.5,
-                                                    valueColor:
-                                                        AlwaysStoppedAnimation<
-                                                          Color
-                                                        >(_isSuccess
-                                                            ? Colors.white
-                                                            : AppColors
-                                                                .onPrimaryFor(
-                                                                    isDark)),
-                                                  ),
-                                                )
-                                              : Padding(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 16,
+                                            onTapDown: isLoading
+                                                ? null
+                                                : (_) => setState(
+                                                    () =>
+                                                        _isButtonPressed = true),
+                                            onTapUp: (_) => setState(
+                                                () => _isButtonPressed = false),
+                                            onTapCancel: () => setState(
+                                                () => _isButtonPressed = false),
+                                            onTap: isLoading
+                                                ? null
+                                                : (_currentStep == 0
+                                                    ? _goToStepTwo
+                                                    : _handleRegister),
+                                            child: Container(
+                                              height:
+                                                  isCompactHeight ? 48 : 52,
+                                              alignment: Alignment.center,
+                                              child: isLoading
+                                                  ? SizedBox(
+                                                      width: 22,
+                                                      height: 22,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                        strokeWidth: 2.5,
+                                                        valueColor:
+                                                            AlwaysStoppedAnimation<
+                                                              Color
+                                                            >(
+                                                          _isSuccess
+                                                              ? Colors.white
+                                                              : AppColors
+                                                                  .onPrimaryFor(
+                                                                      isDark),
+                                                        ),
                                                       ),
-                                                  child: FittedBox(
-                                                    fit: BoxFit.scaleDown,
-                                                    child: Row(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .center,
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        if (_isSuccess) ...[
-                                                          const Icon(
-                                                            Icons
-                                                                .check_circle_rounded,
-                                                            color: Colors.white,
-                                                            size: 20,
+                                                    )
+                                                  : Padding(
+                                                      padding:
+                                                          const EdgeInsets
+                                                              .symmetric(
+                                                            horizontal: 16,
                                                           ),
-                                                          const SizedBox(
-                                                            width: 8,
-                                                          ),
-                                                          const Text(
-                                                            'Success! Redirecting...',
-                                                            style: TextStyle(
-                                                              color:
-                                                                  Colors.white,
-                                                              fontSize: 15.5,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                              letterSpacing:
-                                                                  0.2,
-                                                            ),
-                                                          ),
-                                                        ] else if (_currentStep ==
-                                                            0) ...[
-                                                          Text(
-                                                            'Continue',
-                                                            style: TextStyle(
-                                                              color: AppColors
-                                                                  .onPrimaryFor(
-                                                                      isDark),
-                                                              fontSize: 15.5,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                              letterSpacing:
-                                                                  0.2,
-                                                            ),
-                                                          ),
-                                                          const SizedBox(
-                                                            width: 8,
-                                                          ),
-                                                          Icon(
-                                                            Icons
-                                                                .arrow_forward_rounded,
-                                                            color: AppColors
-                                                                .onPrimaryFor(
-                                                                    isDark),
-                                                            size: 19,
-                                                          ),
-                                                        ] else ...[
-                                                          Icon(
-                                                            Icons
-                                                                .person_add_rounded,
-                                                            color: AppColors
-                                                                .onPrimaryFor(
-                                                                    isDark),
-                                                            size: 19,
-                                                          ),
-                                                          const SizedBox(
-                                                            width: 8,
-                                                          ),
-                                                          Text(
-                                                            'Complete Registration',
-                                                            style: TextStyle(
-                                                              color: AppColors
-                                                                  .onPrimaryFor(
-                                                                      isDark),
-                                                              fontSize: 15.5,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                              letterSpacing:
-                                                                  0.2,
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ],
+                                                      child: FittedBox(
+                                                        fit: BoxFit.scaleDown,
+                                                        child: Row(
+                                                          mainAxisAlignment:
+                                                              MainAxisAlignment
+                                                                  .center,
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            if (_isSuccess) ...[
+                                                              const Icon(
+                                                                Icons
+                                                                    .check_circle_rounded,
+                                                                color: Colors
+                                                                    .white,
+                                                                size: 20,
+                                                              ),
+                                                              const SizedBox(
+                                                                width: 8,
+                                                              ),
+                                                              const Text(
+                                                                'Success! Redirecting...',
+                                                                style:
+                                                                    TextStyle(
+                                                                  color: Colors
+                                                                      .white,
+                                                                  fontSize:
+                                                                      15.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                  letterSpacing:
+                                                                      0.2,
+                                                                ),
+                                                              ),
+                                                            ] else if (_currentStep ==
+                                                                0) ...[
+                                                              Text(
+                                                                'Continue',
+                                                                style:
+                                                                    TextStyle(
+                                                                  color: AppColors
+                                                                      .onPrimaryFor(
+                                                                          isDark),
+                                                                  fontSize:
+                                                                      15.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                  letterSpacing:
+                                                                      0.2,
+                                                                ),
+                                                              ),
+                                                              const SizedBox(
+                                                                width: 8,
+                                                              ),
+                                                              Icon(
+                                                                Icons
+                                                                    .arrow_forward_rounded,
+                                                                color: AppColors
+                                                                    .onPrimaryFor(
+                                                                        isDark),
+                                                                size: 19,
+                                                              ),
+                                                            ] else ...[
+                                                              Icon(
+                                                                Icons
+                                                                    .person_add_rounded,
+                                                                color: AppColors
+                                                                    .onPrimaryFor(
+                                                                        isDark),
+                                                                size: 19,
+                                                              ),
+                                                              const SizedBox(
+                                                                width: 8,
+                                                              ),
+                                                              Text(
+                                                                'Complete Registration',
+                                                                style:
+                                                                    TextStyle(
+                                                                  color: AppColors
+                                                                      .onPrimaryFor(
+                                                                          isDark),
+                                                                  fontSize:
+                                                                      15.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                  letterSpacing:
+                                                                      0.2,
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ],
+                                                        ),
+                                                      ),
                                                     ),
-                                                  ),
-                                                ),
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    ),
                                     ),
 
                                     if (_currentStep == 1 && !_isSuccess) ...[
@@ -827,49 +859,58 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ? null
                 : () => setState(() => _currentStep = 0),
             borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.successSurfaceDark
-                    : AppColors.successLight,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: (isDark ? AppColors.success400 : AppColors.success)
-                      .withValues(alpha: isDark ? 0.45 : 0.28),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.check_circle_rounded,
-                    size: 16,
-                    color: isDark ? AppColors.success400 : AppColors.success,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                heightFactor: 1.0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '$nameSummary · $emailSummary',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: isDark
-                            ? AppColors.textPrimaryDark
-                            : AppColors.slate800,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.successSurfaceDark
+                        : AppColors.successLight,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: (isDark ? AppColors.success400 : AppColors.success)
+                          .withValues(alpha: isDark ? 0.45 : 0.28),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 16,
+                        color: isDark ? AppColors.success400 : AppColors.success,
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '$nameSummary · $emailSummary',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? AppColors.textPrimaryDark
+                                : AppColors.slate800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Edit',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: linkColor,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Edit',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: linkColor,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -901,7 +942,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
               tooltip: _obscurePassword ? 'Show password' : 'Hide password',
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               splashColor: Colors.transparent,
               highlightColor: Colors.transparent,
               hoverColor: Colors.transparent,
@@ -1002,20 +1043,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           Semantics(
                             link: true,
                             button: true,
+                            excludeSemantics: true,
                             label: 'Privacy Policy',
                             child: InkWell(
                               onTap: () => context.push('/privacy'),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 4,
-                                  horizontal: 2,
+                              borderRadius: BorderRadius.circular(6),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
                                 ),
-                                child: Text(
-                                  'Privacy Policy',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: linkColor,
+                                child: Center(
+                                  widthFactor: 1,
+                                  heightFactor: 1,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                      horizontal: 4,
+                                    ),
+                                    child: Text(
+                                      'Privacy Policy',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: linkColor,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1031,20 +1084,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           Semantics(
                             link: true,
                             button: true,
+                            excludeSemantics: true,
                             label: 'Care Terms and Cautions',
                             child: InkWell(
                               onTap: () => context.push('/terms'),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 4,
-                                  horizontal: 2,
+                              borderRadius: BorderRadius.circular(6),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
                                 ),
-                                child: Text(
-                                  'Care Terms & Cautions',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: linkColor,
+                                child: Center(
+                                  widthFactor: 1,
+                                  heightFactor: 1,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                      horizontal: 4,
+                                    ),
+                                    child: Text(
+                                      'Care Terms & Cautions',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: linkColor,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),

@@ -54,9 +54,11 @@ class GeofenceScreen extends ConsumerStatefulWidget {
 class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
   static String get _googleMapsApiKey => EnvConfig.googleMapsApiKey;
   static const LatLng _defaultFallbackCenter = LatLng(20.8358, 85.1388);
-  static const Map<String, String> _nominatimHeaders = {
-    'User-Agent': 'DrishtiApp/1.0 (contact@drishti.app)',
-  };
+  static Map<String, String> get _nominatimHeaders => kIsWeb
+      ? const <String, String>{}
+      : const <String, String>{
+          'User-Agent': 'DrishtiApp/1.0 (contact@drishti.app)',
+        };
 
   final fmap.MapController _flutterMapController = fmap.MapController();
   GoogleMapController? _googleMapController;
@@ -69,6 +71,7 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
   String? _googleApiErrorMessage;
   Timer? _debounceTimer;
   int _searchRequestId = 0;
+  int _reverseGeocodeRequestId = 0;
 
   bool _useGoogleMapsSdk = EnvConfig.googleMapsApiKey.isNotEmpty;
   bool _isFlutterMapReady = false;
@@ -88,6 +91,9 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
   String _zoneId = 'zone_default';
 
   Map<String, String> get _googleHeaders {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return const <String, String>{};
+    }
     final androidCert = EnvConfig.googleAndroidCertSha1;
     return <String, String>{
       'X-Android-Package': 'org.technocrat.drishti',
@@ -305,18 +311,24 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
             .timeout(const Duration(seconds: 4));
 
         if (newResponse.statusCode == 200) {
-          final Map<String, dynamic> data = jsonDecode(newResponse.body);
-          final List<dynamic>? places = data['places'];
-          if (places != null) {
+          final decoded = jsonDecode(newResponse.body);
+          final data = decoded is Map ? decoded : const <String, dynamic>{};
+          final places = data['places'];
+          if (places is List) {
             for (final p in places) {
-              final name = p['displayName']?['text'] as String? ?? '';
-              final formattedAddress =
-                  p['formattedAddress'] as String? ?? name;
+              if (p is! Map) continue;
+              final displayNameObj = p['displayName'];
+              final name = displayNameObj is Map && displayNameObj['text'] is String
+                  ? displayNameObj['text'] as String
+                  : '';
+              final formattedAddress = p['formattedAddress'] is String
+                  ? p['formattedAddress'] as String
+                  : name;
               final loc = p['location'];
-              if (loc != null) {
-                final double lat = (loc['latitude'] as num).toDouble();
-                final double lng = (loc['longitude'] as num).toDouble();
-                if (name.isNotEmpty && !isDuplicate(lat, lng)) {
+              if (loc is Map) {
+                final lat = (loc['latitude'] as num?)?.toDouble();
+                final lng = (loc['longitude'] as num?)?.toDouble();
+                if (lat != null && lng != null && name.isNotEmpty && !isDuplicate(lat, lng)) {
                   combinedResults.add(
                     PlaceSearchResult(
                       displayName: formattedAddress,
@@ -330,8 +342,11 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
             }
           }
         } else {
-          final Map<String, dynamic> data = jsonDecode(newResponse.body);
-          final msg = data['error']?['message'] as String?;
+          final decoded = jsonDecode(newResponse.body);
+          final errObj = decoded is Map ? decoded['error'] : null;
+          final msg = errObj is Map && errObj['message'] is String
+              ? errObj['message'] as String
+              : null;
           if (msg != null) {
             _googleApiErrorMessage = msg;
             debugPrint('Google Places (New) Notice: $msg');
@@ -353,20 +368,24 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
           ).timeout(const Duration(seconds: 4));
 
           if (gResponse.statusCode == 200) {
-            final Map<String, dynamic> data = jsonDecode(gResponse.body);
-            final status = data['status'] as String? ?? '';
+            final decoded = jsonDecode(gResponse.body);
+            final data = decoded is Map ? decoded : const <String, dynamic>{};
+            final status = data['status'] is String ? data['status'] as String : '';
             if (status == 'OK') {
-              final List<dynamic>? results = data['results'];
-              if (results != null) {
+              final results = data['results'];
+              if (results is List) {
                 for (final item in results) {
-                  final name = item['name'] as String? ?? '';
-                  final formattedAddress =
-                      item['formatted_address'] as String? ?? name;
-                  final loc = item['geometry']?['location'];
-                  if (loc != null) {
-                    final double lat = (loc['lat'] as num).toDouble();
-                    final double lng = (loc['lng'] as num).toDouble();
-                    if (name.isNotEmpty && !isDuplicate(lat, lng)) {
+                  if (item is! Map) continue;
+                  final name = item['name'] is String ? item['name'] as String : '';
+                  final formattedAddress = item['formatted_address'] is String
+                      ? item['formatted_address'] as String
+                      : name;
+                  final geometry = item['geometry'];
+                  final loc = geometry is Map ? geometry['location'] : null;
+                  if (loc is Map) {
+                    final lat = (loc['lat'] as num?)?.toDouble();
+                    final lng = (loc['lng'] as num?)?.toDouble();
+                    if (lat != null && lng != null && name.isNotEmpty && !isDuplicate(lat, lng)) {
                       combinedResults.add(
                         PlaceSearchResult(
                           displayName: formattedAddress,
@@ -381,7 +400,9 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
               }
             } else if (status == 'REQUEST_DENIED' ||
                 status == 'OVER_QUERY_LIMIT') {
-              final msg = data['error_message'] as String? ?? status;
+              final msg = data['error_message'] is String
+                  ? data['error_message'] as String
+                  : status;
               _googleApiErrorMessage ??= msg;
               debugPrint('Google Places Legacy Notice: $msg');
             }
@@ -403,18 +424,23 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
           ).timeout(const Duration(seconds: 4));
 
           if (geoResponse.statusCode == 200) {
-            final Map<String, dynamic> data = jsonDecode(geoResponse.body);
-            final status = data['status'] as String? ?? '';
+            final decoded = jsonDecode(geoResponse.body);
+            final data = decoded is Map ? decoded : const <String, dynamic>{};
+            final status = data['status'] is String ? data['status'] as String : '';
             if (status == 'OK') {
-              final List<dynamic>? results = data['results'];
-              if (results != null) {
+              final results = data['results'];
+              if (results is List) {
                 for (final item in results) {
-                  final formattedAddress =
-                      item['formatted_address'] as String? ?? '';
-                  final loc = item['geometry']?['location'];
-                  if (loc != null && formattedAddress.isNotEmpty) {
-                    final double lat = (loc['lat'] as num).toDouble();
-                    final double lng = (loc['lng'] as num).toDouble();
+                  if (item is! Map) continue;
+                  final formattedAddress = item['formatted_address'] is String
+                      ? item['formatted_address'] as String
+                      : '';
+                  final geometry = item['geometry'];
+                  final loc = geometry is Map ? geometry['location'] : null;
+                  if (loc is Map && formattedAddress.isNotEmpty) {
+                    final lat = (loc['lat'] as num?)?.toDouble();
+                    final lng = (loc['lng'] as num?)?.toDouble();
+                    if (lat == null || lng == null) continue;
                     final short = formattedAddress.split(',').first.trim();
                     if (!isDuplicate(lat, lng)) {
                       combinedResults.add(
@@ -431,7 +457,9 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                 }
               }
             } else if (status == 'REQUEST_DENIED') {
-              final msg = data['error_message'] as String? ?? status;
+              final msg = data['error_message'] is String
+                  ? data['error_message'] as String
+                  : status;
               _googleApiErrorMessage ??= msg;
             }
           }
@@ -450,26 +478,31 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
       ).timeout(const Duration(seconds: 4));
 
       if (osmResponse.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(osmResponse.body);
-        for (final item in data) {
-          final name = item['name'] as String? ?? '';
-          final displayName = item['display_name'] as String? ?? '';
-          final short = name.isNotEmpty ? name : displayName.split(',').first;
-          final double lat =
-              double.tryParse(item['lat']?.toString() ?? '') ?? 0.0;
-          final double lng =
-              double.tryParse(item['lon']?.toString() ?? '') ?? 0.0;
+        final decoded = jsonDecode(osmResponse.body);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is! Map) continue;
+            final name = item['name'] is String ? item['name'] as String : '';
+            final displayName = item['display_name'] is String
+                ? item['display_name'] as String
+                : '';
+            final short = name.isNotEmpty ? name : displayName.split(',').first;
+            final double lat =
+                double.tryParse(item['lat']?.toString() ?? '') ?? 0.0;
+            final double lng =
+                double.tryParse(item['lon']?.toString() ?? '') ?? 0.0;
 
-          if (lat != 0.0 && lng != 0.0 && !isDuplicate(lat, lng)) {
-            combinedResults.add(
-              PlaceSearchResult(
-                displayName: displayName,
-                shortName:
-                    short.trim().isNotEmpty ? short.trim() : normalizedQuery,
-                latitude: lat,
-                longitude: lng,
-              ),
-            );
+            if (lat != 0.0 && lng != 0.0 && !isDuplicate(lat, lng)) {
+              combinedResults.add(
+                PlaceSearchResult(
+                  displayName: displayName,
+                  shortName:
+                      short.trim().isNotEmpty ? short.trim() : normalizedQuery,
+                  latitude: lat,
+                  longitude: lng,
+                ),
+              );
+            }
           }
         }
       }
@@ -483,24 +516,32 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
       final pResponse =
           await http.get(photonUri).timeout(const Duration(seconds: 4));
       if (pResponse.statusCode == 200) {
-        final Map<String, dynamic> data = jsonDecode(pResponse.body);
-        final List<dynamic>? features = data['features'];
-        if (features != null) {
+        final decoded = jsonDecode(pResponse.body);
+        final data = decoded is Map ? decoded : const <String, dynamic>{};
+        final features = data['features'];
+        if (features is List) {
           for (final f in features) {
-            final props = f['properties'] as Map<String, dynamic>? ?? {};
-            final coords = f['geometry']?['coordinates'] as List<dynamic>?;
-            if (coords != null && coords.length >= 2) {
-              final double lng = (coords[0] as num).toDouble();
-              final double lat = (coords[1] as num).toDouble();
+            if (f is! Map) continue;
+            final rawProps = f['properties'];
+            final props = rawProps is Map ? rawProps : const <String, dynamic>{};
+            final geom = f['geometry'];
+            final coords = geom is Map ? geom['coordinates'] : null;
+            if (coords is List && coords.length >= 2) {
+              final lng = (coords[0] as num?)?.toDouble();
+              final lat = (coords[1] as num?)?.toDouble();
+              if (lat == null || lng == null) continue;
 
-              final name = props['name'] as String? ?? '';
-              final street = props['street'] as String? ?? '';
-              final city = props['city'] as String? ??
-                  props['town'] as String? ??
-                  props['district'] as String? ??
+              final name = props['name'] is String ? props['name'] as String : '';
+              final street =
+                  props['street'] is String ? props['street'] as String : '';
+              final city = (props['city'] is String ? props['city'] as String : null) ??
+                  (props['town'] is String ? props['town'] as String : null) ??
+                  (props['district'] is String ? props['district'] as String : null) ??
                   '';
-              final state = props['state'] as String? ?? '';
-              final country = props['country'] as String? ?? '';
+              final state =
+                  props['state'] is String ? props['state'] as String : '';
+              final country =
+                  props['country'] is String ? props['country'] as String : '';
 
               final parts = [name, street, city, state, country]
                   .where((s) => s.isNotEmpty)
@@ -541,23 +582,28 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
               headers: _nominatimHeaders,
             ).timeout(const Duration(seconds: 3));
             if (osmCityResponse.statusCode == 200) {
-              final List<dynamic> data = jsonDecode(osmCityResponse.body);
-              for (final item in data) {
-                final name = item['name'] as String? ?? '';
-                final displayName = item['display_name'] as String? ?? '';
-                final double lat =
-                    double.tryParse(item['lat']?.toString() ?? '') ?? 0.0;
-                final double lng =
-                    double.tryParse(item['lon']?.toString() ?? '') ?? 0.0;
-                if (lat != 0.0 && lng != 0.0 && !isDuplicate(lat, lng)) {
-                  combinedResults.add(
-                    PlaceSearchResult(
-                      displayName: '$displayName (Area of $trimmed)',
-                      shortName: '$name Area',
-                      latitude: lat,
-                      longitude: lng,
-                    ),
-                  );
+              final decoded = jsonDecode(osmCityResponse.body);
+              if (decoded is List) {
+                for (final item in decoded) {
+                  if (item is! Map) continue;
+                  final name = item['name'] is String ? item['name'] as String : '';
+                  final displayName = item['display_name'] is String
+                      ? item['display_name'] as String
+                      : '';
+                  final double lat =
+                      double.tryParse(item['lat']?.toString() ?? '') ?? 0.0;
+                  final double lng =
+                      double.tryParse(item['lon']?.toString() ?? '') ?? 0.0;
+                  if (lat != 0.0 && lng != 0.0 && !isDuplicate(lat, lng)) {
+                    combinedResults.add(
+                      PlaceSearchResult(
+                        displayName: '$displayName (Area of $trimmed)',
+                        shortName: '$name Area',
+                        latitude: lat,
+                        longitude: lng,
+                      ),
+                    );
+                  }
                 }
               }
             }
@@ -576,6 +622,8 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
 
   /// Reverse geocodes coordinates to a readable street / locality name using live APIs
   Future<void> _reverseGeocode(LatLng point) async {
+    final requestId = ++_reverseGeocodeRequestId;
+    final initialLabel = _labelController.text;
     String? foundAddress;
     String? shortPlaceName;
 
@@ -590,20 +638,32 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
             .timeout(const Duration(seconds: 3));
         if (res.statusCode == 200) {
           final data = jsonDecode(res.body);
-          if (data['status'] == 'OK' && (data['results'] as List).isNotEmpty) {
-            final first = data['results'][0];
-            foundAddress = first['formatted_address'] as String?;
-            final components =
-                first['address_components'] as List<dynamic>? ?? [];
-            for (final c in components) {
-              final types = (c['types'] as List<dynamic>?)?.cast<String>() ?? [];
-              if (types.contains('point_of_interest') ||
-                  types.contains('premise') ||
-                  types.contains('sublocality_level_1') ||
-                  types.contains('neighborhood') ||
-                  types.contains('route')) {
-                shortPlaceName = c['long_name'] as String?;
-                break;
+          final results = data is Map ? data['results'] : null;
+          if (data is Map && data['status'] == 'OK' && results is List && results.isNotEmpty) {
+            final first = results.first;
+            if (first is Map) {
+              foundAddress = first['formatted_address'] is String
+                  ? first['formatted_address'] as String
+                  : null;
+              final components = first['address_components'] is List
+                  ? first['address_components'] as List<dynamic>
+                  : const <dynamic>[];
+              for (final c in components) {
+                if (c is! Map) continue;
+                final rawTypes = c['types'];
+                final types = rawTypes is List
+                    ? rawTypes.whereType<String>().toList()
+                    : const <String>[];
+                if (types.contains('point_of_interest') ||
+                    types.contains('premise') ||
+                    types.contains('sublocality_level_1') ||
+                    types.contains('neighborhood') ||
+                    types.contains('route')) {
+                  shortPlaceName = c['long_name'] is String
+                      ? c['long_name'] as String
+                      : null;
+                  break;
+                }
               }
             }
           }
@@ -623,23 +683,40 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
         ).timeout(const Duration(seconds: 3));
         if (res.statusCode == 200) {
           final data = jsonDecode(res.body);
-          foundAddress = data['display_name'] as String?;
-          final addr = data['address'] as Map<String, dynamic>? ?? {};
-          shortPlaceName = addr['amenity'] ??
-              addr['building'] ??
-              addr['road'] ??
-              addr['suburb'] ??
-              addr['neighbourhood'] ??
-              addr['city'] ??
-              addr['town'];
+          if (data is Map) {
+            foundAddress = data['display_name'] is String
+                ? data['display_name'] as String
+                : null;
+            final rawAddr = data['address'];
+            final addr = rawAddr is Map ? rawAddr : const <String, dynamic>{};
+            for (final key in const [
+              'amenity',
+              'building',
+              'road',
+              'suburb',
+              'neighbourhood',
+              'city',
+              'town',
+            ]) {
+              final val = addr[key];
+              if (val is String && val.trim().isNotEmpty) {
+                shortPlaceName = val;
+                break;
+              }
+            }
+          }
         }
       } catch (_) {}
     }
 
-    if (mounted && foundAddress != null) {
+    if (mounted &&
+        foundAddress != null &&
+        requestId == _reverseGeocodeRequestId) {
       setState(() {
         final name = shortPlaceName ?? foundAddress!.split(',').first.trim();
-        _labelController.text = name.isNotEmpty ? name : 'Pinned Safe Zone';
+        if (_labelController.text == initialLabel) {
+          _labelController.text = name.isNotEmpty ? name : 'Pinned Safe Zone';
+        }
         _searchController.text = foundAddress!;
       });
     }
@@ -1228,14 +1305,18 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                               maxNativeZoom: 19,
                               maxZoom: 19,
                             ),
-                            fmap.SimpleAttributionLayer.singleLink(
-                              text: 'OpenStreetMap contributors',
-                              alignment: Alignment.bottomLeft,
-                              onTap: () => launchUrl(
-                                Uri.parse(
-                                    'https://www.openstreetmap.org/copyright'),
-                                mode: LaunchMode.externalApplication,
-                              ),
+                            fmap.RichAttributionWidget(
+                              alignment: fmap.AttributionAlignment.bottomLeft,
+                              attributions: [
+                                fmap.TextSourceAttribution(
+                                  'OpenStreetMap contributors',
+                                  onTap: () => launchUrl(
+                                    Uri.parse(
+                                        'https://www.openstreetmap.org/copyright'),
+                                    mode: LaunchMode.externalApplication,
+                                  ),
+                                ),
+                              ],
                             ),
                             fmap.CircleLayer(
                               circles: [
@@ -1337,9 +1418,11 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                                           width: 2,
                                         ),
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.nordic_walking,
-                                        color: Colors.white,
+                                        color: isDark
+                                            ? AppColors.appBgDark
+                                            : Colors.white,
                                         size: 18,
                                       ),
                                     ),
@@ -1481,8 +1564,12 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                           if (_searchResults.isNotEmpty)
                             Container(
                               margin: const EdgeInsets.only(top: 8),
-                              constraints:
-                                  const BoxConstraints(maxHeight: 280),
+                              constraints: BoxConstraints(
+                                maxHeight: (MediaQuery.sizeOf(context).height -
+                                        MediaQuery.viewInsetsOf(context).bottom -
+                                        230)
+                                    .clamp(120.0, 280.0),
+                              ),
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? AppColors.surfaceDark
@@ -1510,15 +1597,19 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text(
-                                          'PLACES FOUND (${_searchResults.length})',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: isDark
-                                                ? AppColors.textSecondaryDark
-                                                : AppColors.slate500,
-                                            letterSpacing: 0.5,
+                                        Expanded(
+                                          child: Text(
+                                            'PLACES FOUND (${_searchResults.length})',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: isDark
+                                                  ? AppColors.textSecondaryDark
+                                                  : AppColors.slate500,
+                                              letterSpacing: 0.5,
+                                            ),
                                           ),
                                         ),
                                         IconButton(
@@ -1562,7 +1653,7 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                                       itemBuilder: (context, index) {
                                         final place = _searchResults[index];
                                         return ListTile(
-                                          dense: true,
+                                          minVerticalPadding: 10,
                                           leading: Container(
                                             padding: const EdgeInsets.all(7),
                                             decoration: BoxDecoration(
@@ -1704,171 +1795,248 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                   ),
                 ),
 
-                // ── 3. FLOATING QUICK ACTION BUTTONS (Right Side) ────────
-                Positioned(
-                  right: 14,
-                  bottom: _isPanelCollapsed ? 80 : 240,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_googleMapsApiKey.isNotEmpty) ...[
-                        _buildFloatingActionBtn(
-                          icon: _useGoogleMapsSdk
-                              ? Icons.map_outlined
-                              : Icons.layers_outlined,
-                          tooltip: _useGoogleMapsSdk
-                              ? 'Switch to OpenStreetMap'
-                              : 'Switch to Google Maps SDK',
-                          onTap: () {
-                            setState(() {
-                              _useGoogleMapsSdk = !_useGoogleMapsSdk;
-                              if (!_useGoogleMapsSdk) {
-                                _googleMapController?.dispose();
-                                _googleMapController = null;
-                              }
-                            });
-                          },
-                          color: AppColors.primaryFor(isDark),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      // Direct "Pin to Screen Center" Button for easy placement anywhere
-                      if (canManageZone) ...[
-                        _buildFloatingActionBtn(
-                          icon: Icons.add_location_alt_rounded,
-                          tooltip: 'Pin Geofence to Screen Center',
-                          onTap: _pinToScreenCenter,
-                          color: AppColors.onPrimaryFor(isDark),
-                          backgroundColor: AppColors.primaryFor(isDark),
-                        ),
-                        const SizedBox(height: 10),
-                        _buildFloatingActionBtn(
-                          icon: Icons.my_location,
-                          tooltip: 'Snap to My Phone GPS',
-                          onTap: _snapToPhoneLocation,
-                          color: AppColors.primaryFor(isDark),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      _buildFloatingActionBtn(
-                        icon: Icons.home_rounded,
-                        tooltip: 'Recenter on Pinned Zone',
-                        onTap: () => _animateMapTo(center, 15.5),
-                        color: AppColors.primaryFor(isDark),
-                      ),
-                      if (caneLocation != null) ...[
-                        const SizedBox(height: 10),
-                        _buildFloatingActionBtn(
-                          icon: Icons.nordic_walking,
-                          tooltip: 'Recenter on Smart Cane',
-                          onTap: () => _animateMapTo(
-                            LatLng(
-                              caneLocation.latitude,
-                              caneLocation.longitude,
-                            ),
-                            16.0,
-                          ),
-                          color: isDark
-                              ? AppColors.warning400
-                              : AppColors.warning700,
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      // Full-Screen Map / Collapse Panel Toggle Button
-                      _buildFloatingActionBtn(
-                        icon: _isPanelCollapsed
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
-                        tooltip: _isPanelCollapsed
-                            ? 'Expand Geofencing Parameters'
-                            : 'Collapse Panel for Full-Screen Map',
-                        onTap: () => setState(
-                          () => _isPanelCollapsed = !_isPanelCollapsed,
-                        ),
-                        color: isDark
-                            ? AppColors.textSecondaryDark
-                            : AppColors.slate600,
-                      ),
-                    ],
-                  ),
-                ),
-
-                // ── 4. MODERN BOTTOM GEOFENCING CONFIGURATION PANEL ─────
+                // ── 3 & 4. FLOATING QUICK ACTIONS + BOTTOM PANEL (zero overlap) ──
                 Positioned(
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeInOut,
-                    padding: EdgeInsets.fromLTRB(
-                      18,
-                      _isPanelCollapsed ? 10 : 12,
-                      18,
-                      _isPanelCollapsed ? 10 : 16,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.16),
-                          blurRadius: 18,
-                          offset: const Offset(0, -4),
-                        ),
-                      ],
-                    ),
-                    child: SafeArea(
-                      top: false,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Header: Geofencing Setup Title & Live Status Badge + Collapse Toggle
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              InkWell(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Builder(
+                          builder: (context) {
+                            final viewportHeight =
+                                MediaQuery.sizeOf(context).height;
+                            final compactActions = viewportHeight < 760;
+                            final landscapeTight = viewportHeight < 480;
+                            final actionButtons = <Widget>[
+                              if (_googleMapsApiKey.isNotEmpty)
+                                _buildFloatingActionBtn(
+                                  icon: _useGoogleMapsSdk
+                                      ? Icons.map_outlined
+                                      : Icons.layers_outlined,
+                                  tooltip: _useGoogleMapsSdk
+                                      ? 'Switch to OpenStreetMap'
+                                      : 'Switch to Google Maps SDK',
+                                  onTap: () {
+                                    setState(() {
+                                      _useGoogleMapsSdk = !_useGoogleMapsSdk;
+                                      if (!_useGoogleMapsSdk) {
+                                        _googleMapController?.dispose();
+                                        _googleMapController = null;
+                                      }
+                                    });
+                                  },
+                                  color: AppColors.primaryFor(isDark),
+                                ),
+                              // Direct "Pin to Screen Center" Button for easy placement anywhere
+                              if (canManageZone) ...[
+                                _buildFloatingActionBtn(
+                                  icon: Icons.add_location_alt_rounded,
+                                  tooltip: 'Pin Geofence to Screen Center',
+                                  onTap: _pinToScreenCenter,
+                                  color: AppColors.onPrimaryFor(isDark),
+                                  backgroundColor: AppColors.primaryFor(isDark),
+                                ),
+                                _buildFloatingActionBtn(
+                                  icon: Icons.my_location,
+                                  tooltip: 'Snap to My Phone GPS',
+                                  onTap: _snapToPhoneLocation,
+                                  color: AppColors.primaryFor(isDark),
+                                ),
+                              ],
+                              _buildFloatingActionBtn(
+                                icon: Icons.home_rounded,
+                                tooltip: 'Recenter on Pinned Zone',
+                                onTap: () => _animateMapTo(center, 15.5),
+                                color: AppColors.primaryFor(isDark),
+                              ),
+                              if (caneLocation != null)
+                                _buildFloatingActionBtn(
+                                  icon: Icons.nordic_walking,
+                                  tooltip: 'Recenter on Smart Cane',
+                                  onTap: () => _animateMapTo(
+                                    LatLng(
+                                      caneLocation.latitude,
+                                      caneLocation.longitude,
+                                    ),
+                                    16.0,
+                                  ),
+                                  color: isDark
+                                      ? AppColors.warning400
+                                      : AppColors.warning700,
+                                ),
+                              // Full-Screen Map / Collapse Panel Toggle Button
+                              _buildFloatingActionBtn(
+                                icon: _isPanelCollapsed
+                                    ? Icons.expand_less_rounded
+                                    : Icons.expand_more_rounded,
+                                tooltip: _isPanelCollapsed
+                                    ? 'Expand Geofencing Parameters'
+                                    : 'Collapse Panel for Full-Screen Map',
                                 onTap: () => setState(
                                   () => _isPanelCollapsed = !_isPanelCollapsed,
                                 ),
-                                borderRadius: BorderRadius.circular(8),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.shield_outlined,
-                                      color: AppColors.primaryFor(isDark),
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Geofencing Setup',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w800,
-                                        color: isDark
-                                            ? Colors.white
-                                            : AppColors.slate900,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Icon(
-                                      _isPanelCollapsed
-                                          ? Icons.keyboard_arrow_up
-                                          : Icons.keyboard_arrow_down,
-                                      size: 20,
-                                      color: isDark
-                                          ? AppColors.textSecondaryDark
-                                          : AppColors.slate500,
-                                    ),
-                                  ],
-                                ),
+                                color: isDark
+                                    ? AppColors.textSecondaryDark
+                                    : AppColors.slate600,
                               ),
-                              _buildGeofenceStatusBadge(engineState.status),
-                            ],
+                            ];
+
+                            return Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                compactActions ? 14 : 0,
+                                0,
+                                14,
+                                compactActions ? 8 : 10,
+                              ),
+                              child: landscapeTight
+                                  ? SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      reverse: true,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          for (int i = 0;
+                                              i < actionButtons.length;
+                                              i++) ...[
+                                            if (i > 0) const SizedBox(width: 8),
+                                            actionButtons[i],
+                                          ],
+                                        ],
+                                      ),
+                                    )
+                                  : compactActions
+                                      ? Wrap(
+                                          alignment: WrapAlignment.end,
+                                          runAlignment: WrapAlignment.end,
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: actionButtons,
+                                        )
+                                      : Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            for (int i = 0;
+                                                i < actionButtons.length;
+                                                i++) ...[
+                                              if (i > 0)
+                                                const SizedBox(height: 10),
+                                              actionButtons[i],
+                                            ],
+                                          ],
+                                        ),
+                            );
+                          },
+                        ),
+                      ),
+                      AnimatedContainer(
+                        duration: (MediaQuery.maybeDisableAnimationsOf(
+                                    context) ==
+                                true)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 250),
+                        curve: Curves.easeInOut,
+                        constraints: BoxConstraints(
+                          maxHeight: math.min(
+                            (MediaQuery.sizeOf(context).height * 0.56)
+                                .clamp(130.0, 480.0),
+                            (MediaQuery.sizeOf(context).height -
+                                    MediaQuery.paddingOf(context).vertical -
+                                    140.0)
+                                .clamp(120.0, 480.0),
+                          ),
+                        ),
+                        padding: EdgeInsets.fromLTRB(
+                          18,
+                          _isPanelCollapsed ? 10 : 12,
+                          18,
+                          _isPanelCollapsed ? 10 : 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.surfaceDark
+                              : AppColors.surfaceLight,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(24),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.16),
+                              blurRadius: 18,
+                              offset: const Offset(0, -4),
+                            ),
+                          ],
+                        ),
+                        child: SafeArea(
+                          top: false,
+                          child: SingleChildScrollView(
+                            physics: const ClampingScrollPhysics(),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                          // Header: Geofencing Setup Title & Live Status Badge + Collapse Toggle
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                InkWell(
+                                  onTap: () => setState(
+                                    () => _isPanelCollapsed = !_isPanelCollapsed,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 48,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.shield_outlined,
+                                          color: AppColors.primaryFor(isDark),
+                                          size: 18,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            'Geofencing Setup',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : AppColors.slate900,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Icon(
+                                          _isPanelCollapsed
+                                              ? Icons.keyboard_arrow_up
+                                              : Icons.keyboard_arrow_down,
+                                          size: 20,
+                                          color: isDark
+                                              ? AppColors.textSecondaryDark
+                                              : AppColors.slate500,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                _buildGeofenceStatusBadge(engineState.status),
+                              ],
+                            ),
                           ),
 
                           if (!_isPanelCollapsed) ...[
@@ -1988,28 +2156,34 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                             const SizedBox(height: 10),
 
                             // Safe Radius Label & Value Display
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'Safe Radius Boundary:',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark
-                                        ? AppColors.textSecondaryDark
-                                        : AppColors.slate500,
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 4,
+                                children: [
+                                  Text(
+                                    'Safe Radius Boundary:',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark
+                                          ? AppColors.textSecondaryDark
+                                          : AppColors.slate500,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  _formatDistance(_currentRadius),
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primaryFor(isDark),
+                                  Text(
+                                    _formatDistance(_currentRadius),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primaryFor(isDark),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 8),
 
@@ -2154,11 +2328,14 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                                   ? null
                                   : () => _saveSettings(activeDeviceId),
                             ),
-                          ],
-                        ],
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
+                ),
                 ),
               ],
             ),

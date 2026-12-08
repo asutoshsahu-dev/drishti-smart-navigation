@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../core/config/env_config.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/ios_back_button.dart';
@@ -399,39 +400,40 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
           ],
         ),
         actions: [
-          // Engine Switcher (Live Map / Google Maps SDK)
-          IconButton(
-            icon: Icon(
-              _mapEngine == ActiveMapEngine.liveMap
-                  ? Icons.layers_outlined
-                  : Icons.g_mobiledata_rounded,
-            ),
-            tooltip: _mapEngine == ActiveMapEngine.liveMap
-                ? 'Using Live Map (No Billing Required) • Tap for Google SDK'
-                : 'Using Google Maps SDK • Tap for Live Map',
-            onPressed: () {
-              setState(() {
-                _mapEngine = _mapEngine == ActiveMapEngine.liveMap
-                    ? ActiveMapEngine.googleSdk
-                    : ActiveMapEngine.liveMap;
-                _isFlutterMapReady = false;
-                if (_mapEngine == ActiveMapEngine.liveMap) {
-                  _googleMapController?.dispose();
-                  _googleMapController = null;
-                }
-              });
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    _mapEngine == ActiveMapEngine.liveMap
-                        ? 'Switched to Live Map (Instant tiles, 0 billing needed)'
-                        : 'Switched to Google Maps SDK (Requires active GCP billing)',
+          // Engine Switcher (only shown when a Google Maps API key is configured)
+          if (EnvConfig.googleMapsApiKey.isNotEmpty)
+            IconButton(
+              icon: Icon(
+                _mapEngine == ActiveMapEngine.liveMap
+                    ? Icons.layers_outlined
+                    : Icons.g_mobiledata_rounded,
+              ),
+              tooltip: _mapEngine == ActiveMapEngine.liveMap
+                  ? 'Using Live Map (No Billing Required) • Tap for Google SDK'
+                  : 'Using Google Maps SDK • Tap for Live Map',
+              onPressed: () {
+                setState(() {
+                  _mapEngine = _mapEngine == ActiveMapEngine.liveMap
+                      ? ActiveMapEngine.googleSdk
+                      : ActiveMapEngine.liveMap;
+                  _isFlutterMapReady = false;
+                  if (_mapEngine == ActiveMapEngine.liveMap) {
+                    _googleMapController?.dispose();
+                    _googleMapController = null;
+                  }
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _mapEngine == ActiveMapEngine.liveMap
+                          ? 'Switched to Live Map (Instant tiles, 0 billing needed)'
+                          : 'Switched to Google Maps SDK (Requires active GCP billing)',
+                    ),
+                    duration: const Duration(seconds: 2),
                   ),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            ),
           // Quick Search Button to jump to Place Search & Geofencing
           IconButton(
             icon: const Icon(Icons.search_rounded),
@@ -504,228 +506,312 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
                       ),
               ),
 
-              // 2. Emergency SOS Live Distress Tracking Banner (Floats top)
-              if (activeSosEvents.isNotEmpty)
-                Positioned(
-                  top: 14,
-                  left: 16,
-                  right: 16,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.danger500,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.danger500.withValues(alpha: 0.35),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.emergency_rounded,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'LIVE SOS DISTRESS TRACKING',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                              Text(
-                                'Emergency distress active • Live GPS locked',
-                                style: TextStyle(
-                                  color: AppColors.danger100,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => context.push('/sos'),
-                          style: TextButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppColors.danger500,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            minimumSize: Size.zero,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          child: const Text(
-                            'Respond',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else if (location.isStale)
-                Positioned(
-                  top: 14,
-                  left: 16,
-                  right: 16,
-                  child: StaleLocationBanner(location: location),
-                ),
+              // 2, 2b, 3, 4. Responsive Map Overlays (Banner, Floating Controls, Telemetry)
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                  child: LayoutBuilder(
+                    builder: (context, overlayConstraints) {
+                      final hasTopBanner =
+                          activeSosEvents.isNotEmpty || location.isStale;
+                      final topReserve = hasTopBanner ? 132.0 : 62.0;
+                      final telemetryMaxHeight =
+                          (overlayConstraints.maxHeight * 0.36)
+                              .clamp(112.0, 224.0);
+                      final controlsBudget = overlayConstraints.maxHeight -
+                          topReserve -
+                          telemetryMaxHeight -
+                          12.0;
+                      final useCompactControlRow = controlsBudget < 270.0;
 
-              // 2b. Floating Map Layers & Traffic Buttons (Top Right Corner, clear of top alerts)
-              Positioned(
-                top: (activeSosEvents.isNotEmpty || location.isStale) ? 92 : 14,
-                right: 16,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildFloatingMapButton(
-                      icon: Icons.layers_rounded,
-                      tooltip: _mapEngine == ActiveMapEngine.liveMap
-                          ? (_googleMapType == gmaps.MapType.terrain
-                              ? 'Map Layer (OpenTopoMap)'
-                              : (_googleMapType == gmaps.MapType.satellite ||
-                                      _googleMapType == gmaps.MapType.hybrid
-                                  ? 'Map Layer (CARTO Voyager)'
-                                  : 'Map Layer (OpenStreetMap)'))
-                          : 'Map Layer (${_googleMapType.name.toUpperCase()})',
-                      onPressed: _cycleGoogleMapType,
-                    ),
-                    if (_mapEngine == ActiveMapEngine.googleSdk) ...[
-                      const SizedBox(height: 8),
-                      _buildFloatingMapButton(
-                        icon: Icons.traffic_rounded,
-                        tooltip: _showTraffic ? 'Traffic: ON' : 'Traffic: OFF',
-                        color: _showTraffic
-                            ? (isDark ? AppColors.success400 : AppColors.success500)
+                      final zoomPill = Container(
+                        width: 48,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.surfaceDark
+                              : AppColors.surfaceLight,
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black12,
+                              offset: Offset(0, 3),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              icon: const Icon(Icons.add_rounded, size: 20),
+                              tooltip: 'Zoom In',
+                              color: isDark
+                                  ? Colors.white
+                                  : AppColors.textPrimaryLight,
+                              onPressed: () => _zoom(1.0),
+                            ),
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              indent: 6,
+                              endIndent: 6,
+                              color: isDark
+                                  ? AppColors.cardBorderDark
+                                  : AppColors.cardBorderLight,
+                            ),
+                            IconButton(
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              icon: const Icon(Icons.remove_rounded, size: 20),
+                              tooltip: 'Zoom Out',
+                              color: isDark
+                                  ? Colors.white
+                                  : AppColors.textPrimaryLight,
+                              onPressed: () => _zoom(-1.0),
+                            ),
+                          ],
+                        ),
+                      );
+
+                      final routeButton = _buildFloatingMapButton(
+                        icon: showHistory
+                            ? Icons.route_rounded
+                            : Icons.alt_route_rounded,
+                        tooltip: showHistory
+                            ? 'Hide Breadcrumb Route'
+                            : 'Show Route History',
+                        color: showHistory ? AppColors.primaryFor(isDark) : null,
+                        iconColor: showHistory
+                            ? AppColors.onPrimaryFor(isDark)
                             : null,
-                        iconColor: _showTraffic ? Colors.white : null,
-                        onPressed: _toggleTraffic,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+                        onPressed: () {
+                          ref
+                              .read(showRouteHistoryProvider.notifier)
+                              .toggle();
+                        },
+                      );
 
-              // 3. Floating Map Controls (Zoom pill, Route toggle, Recenter Cane, Recenter Guardian)
-              Positioned(
-                right: 16,
-                bottom: 250,
-                child: Column(
-                  children: [
-                    // Combined Zoom In (+) and Zoom Out (-) Vertical Pill
-                    Container(
-                      width: 48,
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black12,
-                            offset: Offset(0, 3),
-                            blurRadius: 8,
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                      final recenterCaneButton = _buildFloatingMapButton(
+                        icon: Icons.navigation_rounded,
+                        tooltip: 'Center on Smart Cane',
+                        color: AppColors.primaryFor(isDark),
+                        iconColor: AppColors.onPrimaryFor(isDark),
+                        onPressed: () => _recenter(location),
+                      );
+
+                      final recenterGuardianButton = _buildFloatingMapButton(
+                        icon: _isLocatingGuardian
+                            ? Icons.hourglass_top_rounded
+                            : Icons.my_location_rounded,
+                        tooltip: 'My Location (Guardian Phone)',
+                        color: AppColors.primaryFor(isDark),
+                        iconColor: AppColors.onPrimaryFor(isDark),
+                        onPressed: _recenterGuardian,
+                      );
+
+                      return Stack(
                         children: [
-                          IconButton(
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
+                          // Top Banners + Map Layer/Traffic Controls
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (activeSosEvents.isNotEmpty)
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.danger500,
+                                        borderRadius: BorderRadius.circular(16),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppColors.danger500
+                                                .withValues(alpha: 0.35),
+                                            blurRadius: 14,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.emergency_rounded,
+                                            color: Colors.white,
+                                            size: 24,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          const Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  'LIVE SOS DISTRESS TRACKING',
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w900,
+                                                    letterSpacing: 0.5,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  'Emergency distress active • Live GPS locked',
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          TextButton(
+                                            onPressed: () =>
+                                                context.push('/sos'),
+                                            style: TextButton.styleFrom(
+                                              backgroundColor: Colors.white,
+                                              foregroundColor:
+                                                  AppColors.danger500,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 12,
+                                                vertical: 8,
+                                              ),
+                                              minimumSize: const Size(48, 48),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                            ),
+                                            child: const Text(
+                                              'Respond',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                else if (location.isStale)
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: StaleLocationBanner(
+                                      location: location,
+                                    ),
+                                  ),
+                                if (hasTopBanner) const SizedBox(height: 10),
+                                _buildFloatingMapButton(
+                                  icon: Icons.layers_rounded,
+                                  tooltip: _mapEngine == ActiveMapEngine.liveMap
+                                      ? (_googleMapType == gmaps.MapType.terrain
+                                          ? 'Map Layer (OpenTopoMap)'
+                                          : (_googleMapType ==
+                                                      gmaps.MapType.satellite ||
+                                                  _googleMapType ==
+                                                      gmaps.MapType.hybrid
+                                              ? 'Map Layer (CARTO Voyager)'
+                                              : 'Map Layer (OpenStreetMap)'))
+                                      : 'Map Layer (${_googleMapType.name.toUpperCase()})',
+                                  onPressed: _cycleGoogleMapType,
+                                ),
+                                if (_mapEngine == ActiveMapEngine.googleSdk) ...[
+                                  const SizedBox(height: 8),
+                                  _buildFloatingMapButton(
+                                    icon: Icons.traffic_rounded,
+                                    tooltip: _showTraffic
+                                        ? 'Traffic: ON'
+                                        : 'Traffic: OFF',
+                                    color: _showTraffic
+                                        ? (isDark
+                                            ? AppColors.success400
+                                            : AppColors.success500)
+                                        : null,
+                                    iconColor:
+                                        _showTraffic ? Colors.white : null,
+                                    onPressed: _toggleTraffic,
+                                  ),
+                                ],
+                              ],
                             ),
-                            icon: const Icon(Icons.add_rounded, size: 20),
-                            tooltip: 'Zoom In',
-                            color: isDark ? Colors.white : AppColors.textPrimaryLight,
-                            onPressed: () => _zoom(1.0),
                           ),
-                          Divider(
-                            height: 1,
-                            thickness: 1,
-                            indent: 6,
-                            endIndent: 6,
-                            color: isDark ? AppColors.cardBorderDark : AppColors.cardBorderLight,
-                          ),
-                          IconButton(
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
+
+                          // Bottom Floating Controls + Telemetry Card (Zero Overlap)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (useCompactControlRow)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      routeButton,
+                                      const SizedBox(width: 8),
+                                      recenterCaneButton,
+                                      const SizedBox(width: 8),
+                                      recenterGuardianButton,
+                                      const SizedBox(width: 8),
+                                      zoomPill,
+                                    ],
+                                  )
+                                else
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      zoomPill,
+                                      const SizedBox(height: 8),
+                                      routeButton,
+                                      const SizedBox(height: 8),
+                                      recenterCaneButton,
+                                      const SizedBox(height: 8),
+                                      recenterGuardianButton,
+                                    ],
+                                  ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: telemetryMaxHeight,
+                                    ),
+                                    child: SingleChildScrollView(
+                                      child: MapTelemetryOverlay(
+                                        location: location,
+                                        guardianPosition: effectiveGuardianPos,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            icon: const Icon(Icons.remove_rounded, size: 20),
-                            tooltip: 'Zoom Out',
-                            color: isDark ? Colors.white : AppColors.textPrimaryLight,
-                            onPressed: () => _zoom(-1.0),
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // Route Breadcrumb History Toggle
-                    _buildFloatingMapButton(
-                      icon: showHistory ? Icons.route_rounded : Icons.alt_route_rounded,
-                      tooltip: showHistory ? 'Hide Breadcrumb Route' : 'Show Route History',
-                      color: showHistory ? AppColors.primaryFor(isDark) : null,
-                      iconColor: showHistory
-                          ? AppColors.onPrimaryFor(isDark)
-                          : null,
-                      onPressed: () {
-                        ref.read(showRouteHistoryProvider.notifier).toggle();
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    // Recenter on Cane
-                    _buildFloatingMapButton(
-                      icon: Icons.navigation_rounded,
-                      tooltip: 'Center on Smart Cane',
-                      color: AppColors.primaryFor(isDark),
-                      iconColor: AppColors.onPrimaryFor(isDark),
-                      onPressed: () => _recenter(location),
-                    ),
-                    const SizedBox(height: 8),
-                    // Recenter on Guardian (Caregiver Phone) with permission handler
-                    _buildFloatingMapButton(
-                      icon: _isLocatingGuardian
-                          ? Icons.hourglass_top_rounded
-                          : Icons.my_location_rounded,
-                      tooltip: 'My Location (Guardian Phone)',
-                      color: AppColors.primaryFor(isDark),
-                      iconColor: AppColors.onPrimaryFor(isDark),
-                      onPressed: _recenterGuardian,
-                    ),
-                  ],
-                ),
-              ),
-
-              // 4. Telemetry Overlay & Navigation Launcher (Floats bottom)
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 16,
-                child: MapTelemetryOverlay(
-                  location: location,
-                  guardianPosition: effectiveGuardianPos,
+                      );
+                    },
+                  ),
                 ),
               ),
             ],
@@ -814,16 +900,17 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
           maxNativeZoom: isTerrain ? 17 : 19,
           maxZoom: 19,
         ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 205),
-          child: fmap.SimpleAttributionLayer.singleLink(
-            text: attributionText,
-            alignment: Alignment.bottomLeft,
-            onTap: () => launchUrl(
-              attributionUri,
-              mode: LaunchMode.externalApplication,
+        fmap.RichAttributionWidget(
+          alignment: fmap.AttributionAlignment.bottomLeft,
+          attributions: [
+            fmap.TextSourceAttribution(
+              attributionText,
+              onTap: () => launchUrl(
+                attributionUri,
+                mode: LaunchMode.externalApplication,
+              ),
             ),
-          ),
+          ],
         ),
 
         // 2. Geofence Safe Zone Circle

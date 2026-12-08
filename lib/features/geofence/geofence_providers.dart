@@ -24,6 +24,7 @@ class GeofenceState {
   final bool isBufferActive;
   final int consecutiveOutsideFixes;
   final DateTime? lastExitAlertAt;
+  final String? lastCountedOutsideFixKey;
 
   const GeofenceState({
     this.status = GeofenceCurrentStatus.unknown,
@@ -31,6 +32,7 @@ class GeofenceState {
     this.isBufferActive = true,
     this.consecutiveOutsideFixes = 0,
     this.lastExitAlertAt,
+    this.lastCountedOutsideFixKey,
   });
 
   GeofenceState copyWith({
@@ -39,6 +41,8 @@ class GeofenceState {
     bool? isBufferActive,
     int? consecutiveOutsideFixes,
     DateTime? lastExitAlertAt,
+    String? lastCountedOutsideFixKey,
+    bool clearLastCountedOutsideFixKey = false,
   }) {
     return GeofenceState(
       status: status ?? this.status,
@@ -47,6 +51,9 @@ class GeofenceState {
       consecutiveOutsideFixes:
           consecutiveOutsideFixes ?? this.consecutiveOutsideFixes,
       lastExitAlertAt: lastExitAlertAt ?? this.lastExitAlertAt,
+      lastCountedOutsideFixKey: clearLastCountedOutsideFixKey
+          ? null
+          : (lastCountedOutsideFixKey ?? this.lastCountedOutsideFixKey),
     );
   }
 }
@@ -177,18 +184,30 @@ class GeofenceEngineNotifier extends Notifier<GeofenceState> {
         : current.status;
     int newConsecutiveOutside = current.consecutiveOutsideFixes;
     DateTime? exitAlertAt = current.lastExitAlertAt;
+    String? nextCountedOutsideFixKey = current.lastCountedOutsideFixKey;
+    final fixKey =
+        '${location.id ?? ''}|${location.recordedAt.millisecondsSinceEpoch}|${location.latitude}|${location.longitude}';
 
     if (insideStrict) {
       // Cane is safely inside boundary
       newStatus = GeofenceCurrentStatus.inside;
       newConsecutiveOutside = 0;
+      nextCountedOutsideFixKey = null;
     } else if (!insideWithHysteresis) {
-      // Cane is beyond the 30m hysteresis buffer
-      newConsecutiveOutside++;
+      // Cane is beyond the 30m hysteresis buffer; count each distinct GPS fix at most once
+      // so stream replays or safe-zone config updates cannot double-count a single fix.
+      if (current.lastCountedOutsideFixKey != fixKey) {
+        newConsecutiveOutside++;
+        nextCountedOutsideFixKey = fixKey;
+      }
       if (newConsecutiveOutside >= requiredConsecutiveOutsideFixes) {
         if (newStatus != GeofenceCurrentStatus.outside) {
           newStatus = GeofenceCurrentStatus.outside;
-          exitAlertAt = DateTime.now();
+          final now = DateTime.now();
+          if (exitAlertAt == null ||
+              now.difference(exitAlertAt) >= exitAlertCooldown) {
+            exitAlertAt = now;
+          }
         }
       }
     } else {
@@ -204,6 +223,7 @@ class GeofenceEngineNotifier extends Notifier<GeofenceState> {
       isBufferActive: true,
       consecutiveOutsideFixes: newConsecutiveOutside,
       lastExitAlertAt: exitAlertAt,
+      lastCountedOutsideFixKey: nextCountedOutsideFixKey,
     );
   }
 }

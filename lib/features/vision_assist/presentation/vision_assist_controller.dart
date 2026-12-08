@@ -31,7 +31,9 @@ final hapticFeedbackServiceProvider = Provider<HapticGuidance>((ref) {
 });
 
 final speechGuidanceServiceProvider = Provider<VoiceGuidance>((ref) {
-  return SpeechGuidanceService();
+  final service = SpeechGuidanceService();
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 final onDeviceVisionServiceProvider = Provider<OnDeviceDetector>((ref) {
@@ -275,7 +277,17 @@ class VisionAssistController extends Notifier<VisionAssistState> {
   }
 
   Future<void> onAppLifecycleChanged(AppLifecycleState appState) async {
-    if (_isDisposed || state.isSimulationMode || state.arCoreTextureId != null) {
+    if (_isDisposed || state.isSimulationMode) {
+      return;
+    }
+    if (state.arCoreTextureId != null) {
+      if (appState == AppLifecycleState.paused ||
+          appState == AppLifecycleState.inactive ||
+          appState == AppLifecycleState.detached) {
+        await onDeviceService.pauseArCoreSession();
+      } else if (appState == AppLifecycleState.resumed) {
+        await onDeviceService.resumeArCoreSession();
+      }
       return;
     }
     if (appState == AppLifecycleState.inactive ||
@@ -912,7 +924,8 @@ class VisionAssistController extends Notifier<VisionAssistState> {
             isAnalyzing: false,
             lastModeResult: localRes,
             lastNarration: localRes.spokenAlert,
-            clearError: true,
+            errorMessage: localRes.error,
+            clearError: localRes.error == null,
             lastLatencyMs: localRes.latencyMs,
             activeModel: localRes.model,
           );
@@ -1098,12 +1111,14 @@ class VisionAssistController extends Notifier<VisionAssistState> {
         }
         final xFile = await activeCam.takePicture();
         final bytes = await xFile.readAsBytes();
-        try {
-          final file = File(xFile.path);
-          if (await file.exists()) {
-            await file.delete();
-          }
-        } catch (_) {}
+        if (!kIsWeb) {
+          try {
+            final file = File(xFile.path);
+            if (await file.exists()) {
+              await file.delete();
+            }
+          } catch (_) {}
+        }
         capturedBytes = bytes;
       } finally {
         if (wasStreaming &&

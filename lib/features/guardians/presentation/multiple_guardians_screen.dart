@@ -316,13 +316,15 @@ class _SosCoordinationBanner extends ConsumerWidget {
       ),
     );
     String selectedId = defaultResponder.id;
+    final parentMessenger = ScaffoldMessenger.maybeOf(context);
 
     showDialog(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (context, setState) {
-            final dlgDark = Theme.of(context).brightness == Brightness.dark;
+          builder: (dialogContext, setDialogState) {
+            final dlgDark =
+                Theme.of(dialogContext).brightness == Brightness.dark;
             return AlertDialog(
               title: Row(
                 children: [
@@ -331,46 +333,48 @@ class _SosCoordinationBanner extends ConsumerWidget {
                   const Expanded(child: Text('Accept SOS Request')),
                 ],
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Select the caregiver responding to assist the user. All other guardians will immediately receive an in-app notification confirming this acceptance.',
-                    style: TextStyle(fontSize: 13, height: 1.4),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Responding Guardian:',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedId,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Select the caregiver responding to assist the user. All other guardians will immediately receive an in-app notification confirming this acceptance.',
+                      style: TextStyle(fontSize: 13, height: 1.4),
                     ),
-                    items: options.map((g) {
-                      return DropdownMenuItem<String>(
-                        value: g.id,
-                        child: Text(
-                          '${g.name} (${g.relationship})',
-                          overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Responding Guardian:',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedId,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
                         ),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) setState(() => selectedId = val);
-                    },
-                  ),
-                ],
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      items: options.map((g) {
+                        return DropdownMenuItem<String>(
+                          value: g.id,
+                          child: Text(
+                            '${g.name} (${g.relationship})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) setDialogState(() => selectedId = val);
+                      },
+                    ),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(
@@ -381,7 +385,7 @@ class _SosCoordinationBanner extends ConsumerWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryFor(dlgDark),
                     foregroundColor: AppColors.onPrimaryFor(dlgDark),
-                    minimumSize: const Size(0, 44),
+                    minimumSize: const Size(48, 48),
                   ),
                   onPressed: () async {
                     final chosen = options.firstWhere(
@@ -389,7 +393,6 @@ class _SosCoordinationBanner extends ConsumerWidget {
                       orElse: () => defaultResponder,
                     );
                     Navigator.of(ctx).pop();
-                    if (!context.mounted) return;
                     HapticFeedback.heavyImpact();
                     try {
                       await ref.read(sosControllerProvider).respond(
@@ -397,25 +400,25 @@ class _SosCoordinationBanner extends ConsumerWidget {
                             activeSos.eventId,
                             responderName: chosen.name,
                           );
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Accepted SOS as ${chosen.name}! Other guardians notified.',
-                            ),
-                            backgroundColor: AppColors.success600,
+                      parentMessenger?.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Accepted SOS as ${chosen.name}! Other guardians notified.',
+                            style: const TextStyle(color: AppColors.onPrimary),
                           ),
-                        );
-                      }
+                          backgroundColor: AppColors.success600,
+                        ),
+                      );
                     } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Could not respond to SOS: $e'),
-                            backgroundColor: AppColors.danger500,
+                      parentMessenger?.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Could not respond to SOS: $e',
+                            style: const TextStyle(color: AppColors.onPrimary),
                           ),
-                        );
-                      }
+                          backgroundColor: AppColors.danger500,
+                        ),
+                      );
                     }
                   },
                   child: const Text('Confirm & Notify Guardians'),
@@ -467,6 +470,63 @@ class _SosCoordinationBanner extends ConsumerWidget {
     }
   }
 
+  Widget _buildBannerHeader({
+    required IconData icon,
+    required String badgeLabel,
+    required String title,
+    required String subtitle,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Icon(icon, color: Colors.white, size: 26),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.20),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  badgeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+            fontSize: 14,
+            letterSpacing: 0.3,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.90),
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isResponding = activeSos.isResponding;
@@ -489,56 +549,12 @@ class _SosCoordinationBanner extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  color: Colors.white,
-                  size: 28,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        '🚨 BLIND USER DISTRESS SOS',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                      Text(
-                        'Cane: $activeDeviceId • ${_formatTime(activeSos.recordedAt)}',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.90),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.20),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'AWAITING RESPONSE',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
+            _buildBannerHeader(
+              icon: Icons.warning_amber_rounded,
+              badgeLabel: 'AWAITING RESPONSE',
+              title: '🚨 BLIND USER DISTRESS SOS',
+              subtitle:
+                  'Cane: $activeDeviceId • ${_formatTime(activeSos.recordedAt)}',
             ),
             const SizedBox(height: 12),
             Container(
@@ -588,7 +604,11 @@ class _SosCoordinationBanner extends ConsumerWidget {
                       backgroundColor: Colors.white,
                       foregroundColor: AppColors.danger,
                       elevation: 2,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -597,6 +617,9 @@ class _SosCoordinationBanner extends ConsumerWidget {
                     icon: const Icon(Icons.handshake_rounded, size: 18),
                     label: const Text(
                       'ACCEPT SOS (I AM RESPONDING)',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
@@ -642,55 +665,11 @@ class _SosCoordinationBanner extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: Colors.white,
-                  size: 28,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        '✅ SOS ACCEPTED & UNDERWAY',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                        ),
-                      ),
-                      Text(
-                        'Assistance active for cane $activeDeviceId',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.90),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.20),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'RESPONDING',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
+            _buildBannerHeader(
+              icon: Icons.check_circle_rounded,
+              badgeLabel: 'RESPONDING',
+              title: '✅ SOS ACCEPTED & UNDERWAY',
+              subtitle: 'Assistance active for cane $activeDeviceId',
             ),
             const SizedBox(height: 12),
             Container(
@@ -750,7 +729,11 @@ class _SosCoordinationBanner extends ConsumerWidget {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: AppColors.success,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 12,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -761,11 +744,15 @@ class _SosCoordinationBanner extends ConsumerWidget {
                       } catch (_) {}
                     },
                     icon: const Icon(Icons.map_rounded, size: 18),
-                    label: const Text(
-                      'TRACK ON MAP',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'TRACK ON MAP',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
@@ -776,18 +763,26 @@ class _SosCoordinationBanner extends ConsumerWidget {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white70),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 12,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     onPressed: () => _showResolveDialog(context, ref),
                     icon: const Icon(Icons.verified_rounded, size: 18),
-                    label: const Text(
-                      'MARK SAFE',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'MARK SAFE',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
@@ -925,39 +920,50 @@ class _GuardianCard extends ConsumerWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      member.relationship,
-                      style: (isDark
-                              ? AppTypography.bodySmallDark
-                              : AppTypography.bodySmallLight)
-                          .copyWith(fontSize: 11.5),
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          member.relationship,
+                          style: (isDark
+                                  ? AppTypography.bodySmallDark
+                                  : AppTypography.bodySmallLight)
+                              .copyWith(fontSize: 11.5),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: roleColor.withValues(
+                              alpha: isDark ? 0.20 : 0.10,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: roleColor.withValues(alpha: 0.3),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Text(
+                            member.roleDisplayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: roleColor,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                flex: 0,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                  decoration: BoxDecoration(
-                    color: roleColor.withValues(alpha: isDark ? 0.20 : 0.10),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: roleColor.withValues(alpha: 0.3),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Text(
-                    member.roleDisplayName,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: roleColor,
-                    ),
-                  ),
                 ),
               ),
             ],
@@ -979,40 +985,43 @@ class _GuardianCard extends ConsumerWidget {
                         ? _makeCall(context)
                         : EditGuardianSheet.show(context, member),
                     borderRadius: BorderRadius.circular(6),
-                    child: Padding(
-                      padding:
-                          const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-                      child: Row(
-                        children: [
-                          Icon(
-                            hasPhone
-                                ? Icons.phone_outlined
-                                : Icons.email_outlined,
-                            size: 14,
-                            color: isDark
-                                ? AppColors.slate400
-                                : AppColors.slate500,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding:
+                            const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                        child: Row(
+                          children: [
+                            Icon(
                               hasPhone
-                                  ? member.phone
-                                  : (member.email.isNotEmpty
-                                      ? member.email
-                                      : 'Add phone in Edit'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? AppColors.slate300
-                                    : AppColors.slate600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                                  ? Icons.phone_outlined
+                                  : Icons.email_outlined,
+                              size: 14,
+                              color: isDark
+                                  ? AppColors.slate400
+                                  : AppColors.slate500,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                hasPhone
+                                    ? member.phone
+                                    : (member.email.isNotEmpty
+                                        ? member.email
+                                        : 'Add phone in Edit'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? AppColors.slate300
+                                      : AppColors.slate600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

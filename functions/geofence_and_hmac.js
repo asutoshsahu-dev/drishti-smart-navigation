@@ -264,10 +264,14 @@ function evaluateGeofenceTransition({ zone, location, prevState = {} }) {
     };
   }
 
-  const zoneLat = Number(zone.centreLatitude);
-  const zoneLng = Number(zone.centreLongitude);
-  const locLat = Number(location.latitude);
-  const locLng = Number(location.longitude);
+  const zoneLat =
+    typeof zone.centreLatitude === 'number' ? zone.centreLatitude : Number.NaN;
+  const zoneLng =
+    typeof zone.centreLongitude === 'number' ? zone.centreLongitude : Number.NaN;
+  const locLat =
+    typeof location.latitude === 'number' ? location.latitude : Number.NaN;
+  const locLng =
+    typeof location.longitude === 'number' ? location.longitude : Number.NaN;
   if (
     !Number.isFinite(zoneLat) ||
     !Number.isFinite(zoneLng) ||

@@ -106,6 +106,9 @@ class AppColors {
   static const Color dangerSurfaceDark = Color(0xFF281619);
   static const Color error = danger;
 
+  /// Adaptive danger color for emergency/destructive text, icons, and filled danger CTAs.
+  static Color dangerFor(bool isDark) => isDark ? danger400 : danger;
+
   // Success / Connected / Active Hardware Confirmation
   static const Color success400 = Color(0xFF4ADE80);
   static const Color success500 = Color(0xFF15803D);

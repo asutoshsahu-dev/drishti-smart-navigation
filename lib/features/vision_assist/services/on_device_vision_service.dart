@@ -24,8 +24,12 @@ class RawOnDeviceDetection {
   });
 
   factory RawOnDeviceDetection.fromMap(Map<dynamic, dynamic> map) {
+    final rawLabel = map['label'];
+    final label = (rawLabel is String ? rawLabel : 'obstacle')
+        .toLowerCase()
+        .trim();
     return RawOnDeviceDetection(
-      label: (map['label'] as String? ?? 'obstacle').toLowerCase().trim(),
+      label: label.isEmpty ? 'obstacle' : label,
       score: (map['score'] as num?)?.toDouble() ?? 0.0,
       left: (map['left'] as num?)?.toDouble() ?? 0.0,
       top: (map['top'] as num?)?.toDouble() ?? 0.0,
@@ -58,7 +62,10 @@ class OnDeviceFrameResult {
   });
 
   factory OnDeviceFrameResult.fromMap(Map<dynamic, dynamic> map) {
-    final rawDets = (map['detections'] as List<dynamic>?) ?? const [];
+    final rawDets = map['detections'] is List
+        ? (map['detections'] as List<dynamic>)
+        : const <dynamic>[];
+    final rawJpeg = map['jpegBytes'];
     return OnDeviceFrameResult(
       avgLuma: (map['avgLuma'] as num?)?.toDouble() ?? 0.0,
       edgeScore: (map['edgeScore'] as num?)?.toDouble() ?? 0.0,
@@ -67,10 +74,10 @@ class OnDeviceFrameResult {
           .whereType<Map<dynamic, dynamic>>()
           .map(RawOnDeviceDetection.fromMap)
           .toList(),
-      jpegBytes: map['jpegBytes'] as Uint8List?,
+      jpegBytes: rawJpeg is Uint8List ? rawJpeg : null,
       centerDepthMeters: (map['centerDepthMeters'] as num?)?.toDouble(),
-      dropOffDetected: (map['dropOffDetected'] as bool?) ?? false,
-      isDepthActive: (map['isDepthActive'] as bool?) ?? false,
+      dropOffDetected: map['dropOffDetected'] == true,
+      isDepthActive: map['isDepthActive'] == true,
     );
   }
 }

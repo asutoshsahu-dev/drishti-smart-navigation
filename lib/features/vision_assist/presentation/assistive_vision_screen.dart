@@ -611,8 +611,8 @@ class _AssistiveVisionScreenState extends ConsumerState<AssistiveVisionScreen>
                       ),
                       child: Text(
                         '${hazard.estimatedDistanceMeters.toStringAsFixed(1)}m',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: AppColors.onPrimaryFor(isDark),
                           fontWeight: FontWeight.bold,
                           fontSize: 12.5,
                         ),
@@ -629,29 +629,35 @@ class _AssistiveVisionScreenState extends ConsumerState<AssistiveVisionScreen>
   }
 
   Widget _buildErrorBanner(String message) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dangerColor = AppColors.dangerFor(isDark);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: AppColors.danger.withValues(alpha: 0.12),
+          color: isDark
+              ? AppColors.dangerSurfaceDark
+              : AppColors.danger.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.danger.withValues(alpha: 0.4)),
+          border: Border.all(
+            color: dangerColor.withValues(alpha: isDark ? 0.5 : 0.4),
+          ),
         ),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline_rounded,
-              color: AppColors.danger,
+              color: dangerColor,
               size: 18,
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(
-                  color: AppColors.danger,
+                style: TextStyle(
+                  color: dangerColor,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -680,6 +686,19 @@ class _AssistiveVisionScreenState extends ConsumerState<AssistiveVisionScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(guestMsg)),
+        );
+      }
+      return;
+    }
+
+    if (!authState.hasPairedDevice) {
+      final unpairedMsg = isHindi
+          ? 'कोई स्मार्ट केन नहीं जुड़ा है। SOS भेजने से पहले अपना स्मार्ट केन पेयर करें। आपातकाल में 112 पर कॉल करें।'
+          : 'No Smart Cane linked yet. Pair your Smart Cane before sending SOS alerts. Dial 112 in an emergency.';
+      controller.speakUserPrompt(unpairedMsg);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(unpairedMsg)),
         );
       }
       return;
@@ -727,10 +746,31 @@ class _AssistiveVisionScreenState extends ConsumerState<AssistiveVisionScreen>
     );
 
     if (confirmed != true || !mounted) return;
-    final activeDeviceId = ref.read(activeDeviceIdProvider);
-    await ref.read(sosControllerProvider).triggerDistressSos(deviceId: activeDeviceId);
-    if (mounted) {
-      context.push('/sos');
+    try {
+      final activeDeviceId = ref.read(activeDeviceIdProvider);
+      await ref.read(sosControllerProvider).triggerDistressSos(deviceId: activeDeviceId);
+      if (mounted) {
+        context.push('/sos');
+      }
+    } catch (_) {
+      final errMsg = isHindi
+          ? 'SOS अलर्ट नहीं भेजा जा सका। कृपया तुरंत 112 पर कॉल करें।'
+          : 'Could not send SOS alert right now. Dial 112 immediately in an emergency.';
+      controller.speakUserPrompt(errMsg);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              errMsg,
+              style: const TextStyle(
+                color: AppColors.onPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
     }
   }
 
@@ -1174,9 +1214,11 @@ class _AssistiveVisionScreenState extends ConsumerState<AssistiveVisionScreen>
                           ),
                         ),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: state.activeMode.accentColor,
+                          foregroundColor:
+                              state.activeMode.accentColorFor(isDark: isDark),
                           side: BorderSide(
-                            color: state.activeMode.accentColor,
+                            color:
+                                state.activeMode.accentColorFor(isDark: isDark),
                             width: 1.5,
                           ),
                           shape: RoundedRectangleBorder(
@@ -1216,8 +1258,9 @@ class _AssistiveVisionScreenState extends ConsumerState<AssistiveVisionScreen>
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: state.activeMode.accentColor,
-                        foregroundColor: Colors.white,
+                        backgroundColor:
+                            state.activeMode.accentColorFor(isDark: isDark),
+                        foregroundColor: AppColors.onPrimaryFor(isDark),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -1376,8 +1419,10 @@ class _AssistiveVisionScreenState extends ConsumerState<AssistiveVisionScreen>
             errLower.contains('rate limit') ||
             errLower.contains('सीमा'));
     final cardAccent = isErrorResult
-        ? (isRateLimited ? AppColors.warning : AppColors.danger)
-        : mode.accentColor;
+        ? (isRateLimited
+            ? (isDark ? AppColors.warning400 : AppColors.warning)
+            : AppColors.dangerFor(isDark))
+        : mode.accentColorFor(isDark: isDark);
     final cardIcon = isErrorResult
         ? (isRateLimited
             ? Icons.hourglass_bottom_rounded

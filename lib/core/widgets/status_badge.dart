@@ -79,19 +79,19 @@ class StatusBadge extends StatelessWidget {
 
     switch (type) {
       case StatusBadgeType.success:
-        fg = isDark ? AppColors.success400 : AppColors.success;
+        fg = isDark ? AppColors.success400 : AppColors.success700;
         break;
       case StatusBadgeType.warning:
-        fg = isDark ? AppColors.warning400 : AppColors.warning;
+        fg = isDark ? AppColors.warning400 : AppColors.warning600;
         break;
       case StatusBadgeType.danger:
-        fg = isDark ? AppColors.danger400 : AppColors.danger;
+        fg = isDark ? AppColors.danger400 : AppColors.danger600;
         break;
       case StatusBadgeType.info:
-        fg = isDark ? AppColors.info400 : AppColors.info;
+        fg = isDark ? AppColors.info400 : AppColors.info700;
         break;
       case StatusBadgeType.neutral:
-        fg = isDark ? AppColors.textTertiaryDark : AppColors.textTertiaryLight;
+        fg = isDark ? AppColors.textTertiaryDark : AppColors.slate600;
         break;
     }
 

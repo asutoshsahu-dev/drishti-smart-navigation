@@ -25,7 +25,6 @@ class PairDeviceScreen extends ConsumerStatefulWidget {
 
 class _PairDeviceScreenState extends ConsumerState<PairDeviceScreen> {
   static const String _defaultCaneId = 'DRISHTI_101';
-  static const String _hotspotName = 'your mobile hotspot';
   static const String _defaultPin = '2025';
 
   String _targetCaneId = _defaultCaneId;
@@ -155,7 +154,7 @@ class _PairDeviceScreenState extends ConsumerState<PairDeviceScreen> {
       setState(() {
         _errorMessage =
             'Cannot pair: Smart Cane ($targetId) is OFFLINE.\n'
-            'Please power ON the cane and verify it is connected to hotspot "$_hotspotName", then tap Refresh.';
+            'Please power ON the cane and verify it is connected to your mobile hotspot, then tap Refresh.';
       });
       return;
     }
@@ -739,7 +738,7 @@ class _PairDeviceScreenState extends ConsumerState<PairDeviceScreen> {
                                 ? (caneState.firmwareVersion.trim().isNotEmpty
                                     ? 'Online • v${caneState.firmwareVersion.trim()}'
                                     : 'Online • ESP32 Ready')
-                                : 'Offline • Hotspot: $_hotspotName'),
+                                : 'Offline • Connect cane to Wi-Fi hotspot'),
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -1209,7 +1208,9 @@ class _PairedCaneCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Firmware ${device.firmwareVersion}',
+                      device.firmwareVersion.trim().isNotEmpty
+                          ? 'Firmware ${device.firmwareVersion.trim()}'
+                          : 'Firmware version pending',
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark ? AppColors.slate400 : AppColors.slate500,

@@ -359,3 +359,31 @@ test('onGuardianMemberDeleted updates existing user docs without resurrecting de
   assert.match(indexSrc, /batch\.update\(\s*userRef\s*,/);
   assert.doesNotMatch(indexSrc, /batch\.set\(\s*userRef\s*,[\s\S]*merge:\s*true/);
 });
+
+test('evaluateGeofenceTransition rejects null, empty-string, and boolean coordinates without coercing to 0', () => {
+  const zone = {
+    enabled: true,
+    centreLatitude: 20.2961,
+    centreLongitude: 85.8245,
+    radiusMeters: 500,
+  };
+
+  for (const badCoord of [null, '', false, true, undefined]) {
+    const res = evaluateGeofenceTransition({
+      zone,
+      location: { latitude: badCoord, longitude: badCoord, accuracyMeters: 5 },
+      prevState: { status: 'INSIDE', consecutiveOutside: 1 },
+    });
+    assert.equal(res.invalidCoordinates, true);
+    assert.equal(res.emitEventType, null);
+    assert.equal(res.consecutiveOutside, 1);
+  }
+
+  const badZone = evaluateGeofenceTransition({
+    zone: { enabled: true, centreLatitude: null, centreLongitude: '', radiusMeters: 500 },
+    location: { latitude: 0, longitude: 0, accuracyMeters: 5 },
+    prevState: { status: 'INSIDE', consecutiveOutside: 1 },
+  });
+  assert.equal(badZone.invalidCoordinates, true);
+  assert.equal(badZone.emitEventType, null);
+});

@@ -162,7 +162,8 @@ class EmergencyAlertService {
     if (navContext != null && navContext.mounted && !_isDialogShowing) {
       bool shouldSuppress = false;
       try {
-        final loc = GoRouterState.of(navContext).matchedLocation;
+        final router = GoRouter.maybeOf(navContext);
+        final loc = router?.state.matchedLocation ?? '';
         if (loc.startsWith('/sos') || loc.startsWith('/map')) {
           shouldSuppress = true;
         }
@@ -297,13 +298,14 @@ class EmergencyAlertService {
               ),
             ),
             insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-            child: Container(
-              padding: const EdgeInsets.all(22),
+            child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                   Row(
                     children: [
                       Container(
@@ -410,8 +412,8 @@ class EmergencyAlertService {
                   ),
                   const SizedBox(height: 20),
                   // Primary Action: Open Emergency Hub
-                  SizedBox(
-                    height: 48,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
                     child: ElevatedButton.icon(
                       icon: const Icon(Icons.shield_rounded, size: 20),
                       label: const Text(
@@ -424,25 +426,29 @@ class EmergencyAlertService {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.danger,
                         foregroundColor: AppColors.onPrimary,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                         elevation: 0,
                       ),
                       onPressed: () {
-                        final router = GoRouter.of(dialogCtx);
+                        final router = GoRouter.maybeOf(dialogCtx);
                         stopAlert(eventId: event.eventId);
                         _isDialogShowing = false;
                         _activeDialogContext = null;
                         Navigator.of(dialogCtx).pop();
-                        router.push('/sos');
+                        router?.push('/sos');
                       },
                     ),
                   ),
                   const SizedBox(height: 10),
                   // Secondary Action: Silence
-                  SizedBox(
-                    height: 48,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.volume_off_rounded, size: 22),
                       label: const Text(
@@ -454,6 +460,10 @@ class EmergencyAlertService {
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -477,6 +487,7 @@ class EmergencyAlertService {
               ),
             ),
           ),
+        ),
         );
       },
     ).then((_) {

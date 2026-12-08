@@ -145,6 +145,7 @@ class _EditGuardianSheetState extends ConsumerState<EditGuardianSheet> {
   }
 
   Future<void> _confirmDiscardOrSave() async {
+    if (_isSaving) return;
     if (!_hasUnsavedChanges) {
       Navigator.of(context).pop();
       return;
@@ -180,9 +181,9 @@ class _EditGuardianSheetState extends ConsumerState<EditGuardianSheet> {
         !widget.member.isPrimary && authUser?.uid == widget.member.id && !isPrimaryOwner;
 
     return PopScope(
-      canPop: !_hasUnsavedChanges,
+      canPop: !_hasUnsavedChanges && !_isSaving,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
+        if (didPop || _isSaving) return;
         _confirmDiscardOrSave();
       },
       child: Padding(
@@ -455,10 +456,16 @@ class _EditGuardianSheetState extends ConsumerState<EditGuardianSheet> {
                     ElevatedButton.icon(
                       onPressed: _isSaving ? null : _submit,
                       icon: _isSaving
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.onPrimaryFor(
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark,
+                                ),
+                              ),
                             )
                           : const Icon(Icons.check_circle_rounded, size: 20),
                       label: Text(_isSaving ? 'Saving...' : 'Save Changes'),

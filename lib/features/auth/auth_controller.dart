@@ -49,7 +49,10 @@ class AuthController extends Notifier<AuthState> {
       if (!ref.mounted) return;
       if (user != null) {
         final sanitized = _sanitizeUser(user);
-        AuthStorageService.saveSession(sanitized, rememberMe: true);
+        AuthStorageService.saveSession(
+          sanitized,
+          rememberMe: AuthStorageService.getRememberMe(),
+        );
         if (state.status == AuthStatus.authenticated &&
             state.user == sanitized &&
             state.errorMessage == null) {
@@ -77,7 +80,10 @@ class AuthController extends Notifier<AuthState> {
   CaregiverUser _sanitizeUser(CaregiverUser u) {
     if (u.userRole != UserRole.caregiver) {
       final sanitized = u.copyWith(userRole: UserRole.caregiver);
-      AuthStorageService.saveSession(sanitized, rememberMe: true);
+      AuthStorageService.saveSession(
+        sanitized,
+        rememberMe: AuthStorageService.getRememberMe(),
+      );
       return sanitized;
     }
     return u;
@@ -185,18 +191,18 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
-  String _sanitizeAuthError(dynamic error) {
+  String _sanitizeAuthError(Object error) {
     String code = '';
     String rawMsg = error.toString();
-    try {
-      final dynamic err = error;
-      if (err.code != null && err.code is String) {
-        code = (err.code as String).trim();
+    String? typedMessage;
+    if (error is FirebaseException) {
+      code = error.code.trim();
+      final msg = error.message?.trim();
+      if (msg != null && msg.isNotEmpty) {
+        typedMessage = msg;
+        rawMsg = '$rawMsg $msg';
       }
-      if (err.message != null && err.message is String) {
-        rawMsg = '$rawMsg ${err.message}';
-      }
-    } catch (_) {}
+    }
 
     final combined = '$code $rawMsg'.toLowerCase();
 
@@ -214,11 +220,24 @@ class AuthController extends Notifier<AuthState> {
       return 'Email/Password authentication is disabled in Firebase Console. Please enable it under Authentication > Sign-in method in your Firebase Console.';
     }
 
-    // 1b. Cloud Firestore not created or disabled
-    if (combined.contains('cloud_firestore') ||
-        combined.contains('database (default) does not exist') ||
-        combined.contains('permission-denied') && combined.contains('firestore')) {
+    // 1b. Cloud Firestore not created or disabled (avoid masking unrelated [cloud_firestore/*] errors)
+    if (combined.contains('database (default) does not exist') ||
+        combined.contains('cloud firestore api has not been used') ||
+        (combined.contains('firestore.googleapis.com') &&
+            (combined.contains('disabled') || combined.contains('not found'))) ||
+        (code == 'failed-precondition' &&
+            combined.contains('not initialized'))) {
       return 'Cloud Firestore is not initialized. Please create your Firestore Database in Firebase Console (Build > Firestore Database > Create database).';
+    }
+
+    // 1c. Firestore permissions or transient backend unavailability
+    if (code == 'permission-denied' || combined.contains('permission-denied')) {
+      return 'Permission denied by Cloud Firestore security rules. Ensure your account is signed in and authorized for this device.';
+    }
+    if (code == 'unavailable' ||
+        code == 'deadline-exceeded' ||
+        combined.contains('cloud_firestore/unavailable')) {
+      return 'Cloud Firestore is temporarily unavailable. Check your internet connection and try again.';
     }
 
     // 2. Authentication failure / invalid credentials / wrong password / user not found
@@ -261,17 +280,9 @@ class AuthController extends Notifier<AuthState> {
     }
 
     // Fallback: clean raw message
-    try {
-      final dynamic err = error;
-      if (err.message != null &&
-          err.message is String &&
-          (err.message as String).trim().isNotEmpty &&
-          !(err.message as String).contains('Exception')) {
-        return (err.message as String)
-            .replaceAll(RegExp(r'\[.*?\]'), '')
-            .trim();
-      }
-    } catch (_) {}
+    if (typedMessage != null && !typedMessage.contains('Exception')) {
+      return typedMessage.replaceAll(RegExp(r'\[.*?\]'), '').trim();
+    }
 
     return error
         .toString()

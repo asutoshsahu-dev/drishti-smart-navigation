@@ -159,8 +159,9 @@ class SafetyNotificationsNotifier extends Notifier<List<SafetyNotification>> {
           SafetyNotification(
             id: id,
             title: 'Smart Cane Disconnected',
-            message:
-                'Device has not sent a heartbeat since ${device.lastSeenFormatted}.',
+            message: device.effectiveLastSeenAt.year < 2024
+                ? 'Device has not connected yet.'
+                : 'Device has not sent a heartbeat since ${device.lastSeenFormatted}.',
             type: NotificationType.deviceOffline,
             severity: NotificationSeverity.warning,
             timestamp: device.lastHeartbeatAt,

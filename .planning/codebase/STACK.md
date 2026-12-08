@@ -1,11 +1,11 @@
 # Technology Stack
 
-**Analysis Date:** 2026-12-07
+**Analysis Date:** 2026-12-08
 
 ## Languages
 
 **Primary:**
-- Dart `^3.13.1` (`pubspec.yaml`, locked SDK `>=3.13.1 <4.0.0`, observed Dart `3.13.1`) - All Flutter application, state, model, repository, and test code under `lib/` and `test/`.
+- Dart `^3.12.0` (`pubspec.yaml`, locked SDK `>=3.12.0 <4.0.0`, verified on Flutter `3.47.1` / Dart `3.13.1`) - All Flutter application, state, model, repository, and test code under `lib/` and `test/`.
 
 **Secondary:**
 - Kotlin (JVM 17, `org.jetbrains.kotlin.android` `2.4.0`) - Android native plugins for MediaPipe TFLite object detection and ARCore Depth in `android/app/src/main/kotlin/com/example/smart_navigation/`.
@@ -15,7 +15,7 @@
 ## Runtime
 
 **Environment:**
-- Flutter SDK `>=3.47.0` (`pubspec.lock`)
+- Flutter SDK `>=3.44.0` (`pubspec.lock`, verified on `3.47.1`)
 - Android target runtime: `minSdk = maxOf(flutter.minSdkVersion, 24)`, `compileSdk = 37` (required by `flutter_local_notifications` / `androidx.core:1.19.0`), `targetSdk = flutter.targetSdkVersion`, Java 17 with core library desugaring (`com.android.tools:desugar_jdk_libs:2.1.5`) in `android/app/build.gradle.kts`.
 - ESP32 microcontroller runtime: 30-pin NodeMCU DevKit V1 (`ESP-WROOM-32`) running FreeRTOS tasks pinned across Core 0 (network/GPS) and Core 1 (ultrasonic, rain, SOS, digital `digitalWrite` ON/OFF buzzer/vibrator) in `firmware/esp32_smart_cane/sketch/sketch.ino`.
 
@@ -29,7 +29,7 @@
 **Core:**
 - Flutter SDK - Cross-platform mobile UI (configured primarily for Android; no `ios/` or `web/` platform folders exist in repo root).
 - `flutter_riverpod: ^3.4.3` (locked `3.5.0`) - Reactive state management and dependency injection migrated completely to Riverpod 3 `Notifier` / `NotifierProvider` / `Provider` / `StreamProvider` (zero `package:flutter_riverpod/legacy.dart` imports).
-- `go_router: ^18.1.5` (locked `18.1.5`) - Declarative URL-based navigation, auth/pairing redirects, and 404 handling in `lib/app/router.dart`.
+- `go_router: ^18.1.2` - Declarative URL-based navigation, auth/pairing redirects, and 404 handling in `lib/app/router.dart`.
 
 **Testing:**
 - `flutter_test` (Flutter SDK) - Unit and widget tests in `test/*.dart` (uses `InMemoryDataStore` and `http.testing.MockClient` overrides).
@@ -41,15 +41,15 @@
 ## Key Dependencies
 
 **Critical:**
-- `firebase_core: ^5.2.0` (locked `5.2.0`), `firebase_auth: ^7.1.0` (locked `7.1.0`), `cloud_firestore: ^7.2.0` (locked `7.2.0`), `firebase_messaging: ^17.1.0` (locked `17.1.0`) - Caregiver authentication, real-time cane telemetry/SOS/config/geofence streams, Firestore persistence, and high-priority FCM wake-ups.
-- `google_maps_flutter: ^2.20.0` (locked `2.20.0`) & `flutter_map: ^8.4.0` (locked `8.4.0`) + `latlong2: ^0.10.1` - Dual map rendering engines used in `lib/features/tracking/presentation/live_map_screen.dart` and `lib/features/geofence/presentation/geofence_screen.dart`.
-- `geolocator: ^14.1.2` (locked `14.1.2`) - Guardian live device positioning for navigation/distance comparison.
-- `camera: ^0.12.2` (locked `0.12.2`) - Live YUV420 frame streaming and JPEG capture for Blind User Assistive Vision (`lib/features/vision_assist/presentation/vision_assist_controller.dart`).
-- `flutter_local_notifications: ^23.0.4` (locked `23.0.4`) - Local notification channels (`sosChannel`, `geofenceChannel`, `guardianChannel`) in `lib/core/services/notification_service.dart`.
+- `firebase_core: ^5.1.0`, `firebase_auth: ^7.0.1`, `cloud_firestore: ^7.1.0`, `firebase_messaging: ^17.0.1` - Caregiver authentication, real-time cane telemetry/SOS/config/geofence streams, Firestore persistence, and high-priority FCM wake-ups.
+- `google_maps_flutter: ^2.18.1` & `flutter_map: ^8.3.2` + `latlong2: ^0.10.1` - Dual map rendering engines used in `lib/features/tracking/presentation/live_map_screen.dart` and `lib/features/geofence/presentation/geofence_screen.dart`.
+- `geolocator: ^14.1.2` - Guardian live device positioning for navigation/distance comparison.
+- `camera: ^0.12.2` - Live YUV420 frame streaming and JPEG capture for Blind User Assistive Vision (`lib/features/vision_assist/presentation/vision_assist_controller.dart`).
+- `flutter_local_notifications: ^23.0.2` - Local notification channels (`sosChannel`, `geofenceChannel`, `guardianChannel`) in `lib/core/services/notification_service.dart`.
 - `flutter_tts: ^4.2.5` & `vibration: ^3.2.1` - Bilingual (English/Hindi) voice guidance, SOS alarm loop, and haptic feedback.
-- `http: ^1.2.2` (locked `1.6.0`) - Groq Vision REST API calls (`lib/features/vision_assist/services/groq_vision_service.dart`) and geocoding search HTTP calls (`lib/features/geofence/presentation/geofence_screen.dart`).
-- `shared_preferences: ^2.3.2` (locked `2.5.6`) - Local session cache (`lib/core/services/auth_storage_service.dart`) and language preference (`lib/core/localization/app_language.dart`).
-- `url_launcher: ^6.3.0` (locked `6.3.3`) - External phone dialing (`tel:`) and Google Maps (`https:`) navigation links.
+- `http: ^1.2.2` - Groq Vision REST API calls (`lib/features/vision_assist/services/groq_vision_service.dart`) and geocoding search HTTP calls (`lib/features/geofence/presentation/geofence_screen.dart`).
+- `shared_preferences: ^2.3.2` - Local session cache (`lib/core/services/auth_storage_service.dart`) and language preference (`lib/core/localization/app_language.dart`).
+- `url_launcher: ^6.3.0` - External phone dialing (`tel:`) and Google Maps (`https:`) navigation links.
 
 **Native Android & ML:**
 - `com.google.mediapipe:tasks-vision:0.10.35` (`android/app/build.gradle.kts:97`) - On-device object detection using bundled `efficientdet_lite2.tflite` in `android/app/src/main/assets/`.
@@ -63,14 +63,14 @@
 - `firmware/esp32_smart_cane/sketch/config.h` + gitignored `secrets.h` (`secrets.h.example` template) store hardware pinout, Wi-Fi credentials, Firebase project/API key, `DEVICE_ID`, `DEVICE_PAIRING_PIN`, and HMAC/provisioning config.
 
 **Build:**
-- `pubspec.yaml` - App version `1.5.17+35` (mirrored in `lib/core/constants/app_version.dart`), dependencies, and image assets (`assets/images/`).
+- `pubspec.yaml` - App version `1.5.20+38` (mirrored in `lib/core/constants/app_version.dart`), dependencies, and image assets (`assets/images/`).
 - `android/app/build.gradle.kts` & `android/app/proguard-rules.pro` - Application ID `org.technocrat.drishti`, namespace `com.example.smart_navigation`, `compileSdk = 37`, `noCompress += listOf("tflite")`, R8 release minification/shrinking with MediaPipe/ARCore keep rules, and release signing verification against `android/key.properties` (`key.properties.example` template; `-PallowDebugReleaseSigning=true` explicit fallback).
 - `firebase.json` - Configures `firestore.rules`, `firestore.indexes.json` (TTL + single-field indexes on `seenSignatures.expiresAt`, `commands` composite index), and `functions` (`ingestTelemetry`, `ackCommand`, FCM push triggers).
 
 ## Platform Requirements
 
 **Development:**
-- Flutter SDK `>=3.47.0` / Dart `>=3.13.1`
+- Flutter SDK `>=3.44.0` (verified on `3.47.1`) / Dart `^3.12.0`
 - Android SDK (`compileSdk = 37`, `minSdk >= 24`, JDK 17)
 - Arduino IDE / ESP32 Arduino Core 3.x with `TinyGPSPlus` for firmware builds (`firmware/esp32_smart_cane/sketch/`).
 
@@ -80,4 +80,4 @@
 
 ---
 
-*Stack analysis updated: 2026-12-07*
+*Stack analysis updated: 2026-12-08*

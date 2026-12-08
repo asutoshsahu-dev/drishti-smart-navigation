@@ -1380,51 +1380,53 @@ class _DashboardToggleTile extends StatelessWidget {
       isDark: isDark,
       isEnabled: isEnabled,
       isLoading: isLoading,
-      onTap: isEnabled
+      onTap: isLoading
           ? null
-          : () {
-              HapticFeedback.lightImpact();
-              onDisabledTap?.call();
-            },
+          : (isEnabled
+              ? () {
+                  HapticFeedback.mediumImpact();
+                  onChanged(!value);
+                }
+              : () {
+                  HapticFeedback.lightImpact();
+                  onDisabledTap?.call();
+                }),
       trailing: Opacity(
         opacity: isEnabled ? 1.0 : 0.38,
-        child: SizedBox(
-          height: 30,
-          child: Transform.scale(
-            scale: 0.82,
-            alignment: Alignment.centerRight,
-            child: Switch(
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              value: value,
-              thumbColor: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.disabled)) {
-                  return isDark ? AppColors.slate400 : AppColors.slate500;
-                }
-                if (states.contains(WidgetState.selected)) {
-                  return isDark ? AppColors.onPrimaryDark : AppColors.onPrimary;
-                }
-                return isDark ? AppColors.slate300 : AppColors.surfaceLight;
-              }),
-              trackColor: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.disabled)) {
-                  return isDark
-                      ? AppColors.surfaceRaisedDark
-                      : AppColors.slate200;
-                }
-                if (states.contains(WidgetState.selected)) {
-                  return isDark ? AppColors.success400 : AppColors.success;
-                }
+        child: Transform.scale(
+          scale: 0.86,
+          alignment: Alignment.centerRight,
+          child: Switch(
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            value: value,
+            thumbColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.disabled)) {
+                return isDark ? AppColors.slate400 : AppColors.slate500;
+              }
+              if (states.contains(WidgetState.selected)) {
+                return isDark ? AppColors.onPrimaryDark : AppColors.onPrimary;
+              }
+              return isDark ? AppColors.slate300 : AppColors.surfaceLight;
+            }),
+            trackColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.disabled)) {
                 return isDark
-                    ? AppColors.surfaceInsetDark
-                    : AppColors.slate300;
-              }),
-              onChanged: isEnabled && !isLoading
-                  ? (val) {
-                      HapticFeedback.mediumImpact();
-                      onChanged(val);
-                    }
-                  : null,
-            ),
+                    ? AppColors.surfaceRaisedDark
+                    : AppColors.slate200;
+              }
+              if (states.contains(WidgetState.selected)) {
+                return isDark ? AppColors.success400 : AppColors.success;
+              }
+              return isDark
+                  ? AppColors.surfaceInsetDark
+                  : AppColors.slate300;
+            }),
+            onChanged: isEnabled && !isLoading
+                ? (val) {
+                    HapticFeedback.mediumImpact();
+                    onChanged(val);
+                  }
+                : null,
           ),
         ),
       ),

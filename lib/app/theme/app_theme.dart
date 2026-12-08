@@ -319,7 +319,7 @@ class AppTheme {
         backgroundColor:
             isDark ? AppColors.surfaceSheetDark : AppColors.slate900,
         contentTextStyle: const TextStyle(
-          color: AppColors.textPrimaryDark,
+          color: AppColors.onPrimary,
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
