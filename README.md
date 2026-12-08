@@ -288,7 +288,7 @@ smart_navigation/
 
 | Layer | Verified Tooling & Versions |
 | :--- | :--- |
-| **Flutter & Dart** | Flutter SDK `>= 3.44.0` (verified on Flutter `3.47.1`), Dart SDK `^3.12.0` (`flutter_lints ^6.0.0`) |
+| **Flutter & Dart** | Flutter SDK `>= 3.44.0` (pinned to `3.47.1` in [CI](.github/workflows/ci.yml)), Dart SDK `^3.12.0` (`flutter_lints ^6.0.0`) |
 | **Android Build Chain** | Android SDK `compileSdk 37`, `minSdk >= 24`, JDK **17**, Gradle **9.3.1**, AGP **9.1.0**, Kotlin **2.4.0** |
 | **Native ML & Depth** | `com.google.mediapipe:tasks-vision:0.10.35` + pre-bundled `android/app/src/main/assets/efficientdet_lite2.tflite`; optional `com.google.ar:core:1.57.0` (`enableArCoreDepth = false` default); `desugar_jdk_libs:2.1.5` |
 | **ESP32 Firmware** | **Arduino IDE 2.x** + **ESP32 Arduino Core 3.x** (`espressif`) + **`TinyGPSPlus`** library |
@@ -474,7 +474,7 @@ flutter build apk --debug
 
 - **Single-File Modularization Debt:** `firmware/esp32_smart_cane/sketch/sketch.ino` (~2,820 LOC) and `lib/features/geofence/presentation/geofence_screen.dart` (~2,355 LOC, currently hosting both map UI and Nominatim/Google reverse-geocoding helpers) are candidates for decomposition into isolated C++ modules (`sensors/`, `network/`) and a dedicated `GeocodingRepository` for unit testing without mounting widget trees.
 - **Verification Scope Boundaries:** All `256` Flutter tests and `13` Cloud Functions tests run deterministically in CI against `InMemoryDataStore` and mocked network channels; end-to-end Firebase Auth/FCM multi-device push latency and physical cane field power budgets require on-device staging benchmarks.
-- **Platform Scope & Tooling:** Currently Android-focused (API 24+); iOS and Web runners are unconfigured. Downstream Gradle debug builds emit upstream Flutter Kotlin Gradle Plugin (`KGP`) deprecation warnings for `firebase_auth`, `firebase_core`, and `flutter_tts`.
+- **Platform Scope & Tooling:** Currently Android-focused (API 24+); iOS and Web runners are unconfigured. CI pins Flutter `3.47.1` to match `pubspec.lock` deterministically before migrating `package:flutter/material.dart` to `material_ui` (`Flutter 3.50+`). Downstream Gradle debug builds emit upstream Flutter Kotlin Gradle Plugin (`KGP`) deprecation warnings for `firebase_auth`, `firebase_core`, and `flutter_tts`.
 - **Security & Licensing:** Security architecture, threat boundaries, and vulnerability reporting instructions live in [SECURITY.md](SECURITY.md). Licensed under the [MIT License](LICENSE).
 
 ---
