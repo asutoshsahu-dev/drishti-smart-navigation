@@ -431,7 +431,7 @@ flutter build apk --debug --dart-define-from-file=.env
 
 ## First Boot, Pairing & End-to-End Walkthrough
 
-1. **Create Caregiver Account:** Open Drishti → **Register** (choose **Caregiver** or **Blind User** role).
+1. **Create Caregiver Account:** Open Drishti → **Register** to create a Guardian account (Blind Users can open **Blind User Assist** immediately with no login required).
 2. **Pair Cane (`DRISHTI_101`):** Go to **Pair Smart Cane** → enter Device ID `DRISHTI_101` and PIN `2025` (matching `secrets.h`).
 3. **Approve Spark Hardware Auth (Spark Mode only):** When the powered-on ESP32 first connects to Wi-Fi, an authorization card appears on **Pair Smart Cane** (`/authRequests`) — tap **Approve** to grant the cane write access to `/devices/DRISHTI_101`. *(Blaze HMAC devices authenticate automatically via `/deviceSecrets/DRISHTI_101`.)*
 4. **Verify Live Telemetry & Remote Control:** Check the **Dashboard** for **ONLINE** badge, obstacle cm reading, rain moisture %, and toggle **Find My Cane** (buzzer) or **Vibration Motor**.

@@ -1715,11 +1715,14 @@ class _BoundingBoxPainter extends CustomPainter {
           ? '${box.estimatedMeters.toStringAsFixed(1)}m Depth'
           : '~${box.estimatedMeters.toStringAsFixed(1)}m';
       final text = '${box.localizedLabel} $pct% • $distText';
+      final pillColor = color.withValues(alpha: 0.92);
+      final labelColor =
+          color.computeLuminance() > 0.35 ? AppColors.onPrimaryDark : Colors.white;
       final tp = TextPainter(
         text: TextSpan(
           text: text,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: labelColor,
             fontSize: 11,
             fontWeight: FontWeight.bold,
           ),
@@ -1741,7 +1744,7 @@ class _BoundingBoxPainter extends CustomPainter {
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(bgRect, const Radius.circular(6)),
-        Paint()..color = color.withValues(alpha: 0.85),
+        Paint()..color = pillColor,
       );
       tp.paint(canvas, Offset(bgRect.left + 5, bgRect.top + 2));
     }

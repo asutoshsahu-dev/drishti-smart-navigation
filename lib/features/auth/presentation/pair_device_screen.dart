@@ -64,34 +64,16 @@ class _PairDeviceScreenState extends ConsumerState<PairDeviceScreen> {
     }
   }
 
+  static final RegExp _caneIdPattern = RegExp(r'^[A-Za-z0-9_-]{3,50}$');
+
   Future<void> _showEditCaneIdDialog() async {
-    final controller = TextEditingController(text: _targetCaneId);
     final updated = await showDialog<String>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Smart Cane ID'),
-        content: TextField(
-          controller: controller,
-          textCapitalization: TextCapitalization.characters,
-          decoration: const InputDecoration(
-            labelText: 'Cane Device ID',
-            hintText: 'DRISHTI_101',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogCtx).pop(controller.text.trim().toUpperCase()),
-            child: const Text('Use Cane ID'),
-          ),
-        ],
+      builder: (_) => _EditCaneIdDialog(
+        initialId: _targetCaneId,
+        pattern: _caneIdPattern,
       ),
     );
-    controller.dispose();
     if (updated != null && updated.isNotEmpty && mounted) {
       setState(() {
         _targetCaneId = updated;
@@ -344,8 +326,10 @@ class _PairDeviceScreenState extends ConsumerState<PairDeviceScreen> {
                 tooltip: 'Pair New Cane',
                 onPressed: () {
                   HapticFeedback.lightImpact();
+                  _pinController.clear();
                   setState(() {
                     _showPairingMode = true;
+                    _errorMessage = null;
                   });
                 },
               ),
@@ -528,8 +512,10 @@ class _PairDeviceScreenState extends ConsumerState<PairDeviceScreen> {
         ElevatedButton.icon(
           onPressed: () {
             HapticFeedback.lightImpact();
+            _pinController.clear();
             setState(() {
               _showPairingMode = true;
+              _errorMessage = null;
             });
           },
           style: ElevatedButton.styleFrom(
@@ -1322,6 +1308,79 @@ class _PairedCaneCard extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EditCaneIdDialog extends StatefulWidget {
+  final String initialId;
+  final RegExp pattern;
+
+  const _EditCaneIdDialog({
+    required this.initialId,
+    required this.pattern,
+  });
+
+  @override
+  State<_EditCaneIdDialog> createState() => _EditCaneIdDialogState();
+}
+
+class _EditCaneIdDialogState extends State<_EditCaneIdDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialId,
+  );
+  String? _inlineError;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final candidate = _controller.text.trim().toUpperCase();
+    if (!widget.pattern.hasMatch(candidate)) {
+      setState(() {
+        _inlineError =
+            'Use 3-50 characters: letters, numbers, underscores (_), or hyphens (-).';
+      });
+      return;
+    }
+    Navigator.of(context).pop(candidate);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Smart Cane ID'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.done,
+        onChanged: (_) {
+          if (_inlineError != null) {
+            setState(() => _inlineError = null);
+          }
+        },
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          labelText: 'Cane Device ID',
+          hintText: 'DRISHTI_101',
+          errorText: _inlineError,
+          errorMaxLines: 2,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Use Cane ID'),
+        ),
+      ],
     );
   }
 }

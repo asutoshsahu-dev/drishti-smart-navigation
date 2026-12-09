@@ -86,7 +86,11 @@ class _SmartNavigationAppState extends ConsumerState<SmartNavigationApp>
 
     final devices = authState.user?.pairedDeviceIds ?? const <String>[];
     final currentActive = ref.read(activeDeviceIdProvider);
-    if (devices.isNotEmpty && !devices.contains(currentActive)) {
+    if (!authState.isAuthenticated) {
+      if (currentActive != 'DRISHTI_101') {
+        ref.read(activeDeviceIdProvider.notifier).setDeviceId('DRISHTI_101');
+      }
+    } else if (devices.isNotEmpty && !devices.contains(currentActive)) {
       ref.read(activeDeviceIdProvider.notifier).setDeviceId(devices.first);
     }
 

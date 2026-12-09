@@ -378,7 +378,8 @@ class FcmPushService {
           .doc(trimmedUid)
           .collection('fcmTokens')
           .doc(tokenToRemove)
-          .delete();
+          .delete()
+          .timeout(const Duration(seconds: 3));
     } catch (e) {
       debugPrint('[FcmPushService] Token cleanup skipped: $e');
     }

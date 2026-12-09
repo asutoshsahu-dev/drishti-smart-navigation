@@ -1320,8 +1320,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         final hasError = formFieldState.hasError;
         final isFocused = focusNode.hasFocus;
 
+        final dangerColor = AppColors.dangerFor(isDark);
         final Color borderColor = hasError
-            ? AppColors.danger
+            ? dangerColor
             : (isFocused ? focusPrimary : defaultBorder);
 
         return Column(
@@ -1333,7 +1334,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 fontSize: 13,
                 fontWeight: isFocused ? FontWeight.w700 : FontWeight.w600,
                 color: hasError
-                    ? AppColors.danger
+                    ? dangerColor
                     : (isFocused ? focusPrimary : labelColor),
               ),
             ),
@@ -1350,7 +1351,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 boxShadow: (isFocused || hasError)
                     ? [
                         BoxShadow(
-                          color: (hasError ? AppColors.danger : focusPrimary)
+                          color: (hasError ? dangerColor : focusPrimary)
                               .withValues(alpha: 0.14),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
@@ -1364,7 +1365,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   Icon(
                     icon,
                     color: hasError
-                        ? AppColors.danger
+                        ? dangerColor
                         : (isFocused ? focusPrimary : iconColor),
                     size: 19,
                   ),
@@ -1377,7 +1378,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       obscureText: obscureText,
                       autofillHints: autofillHints,
                       inputFormatters: inputFormatters,
-                      cursorColor: hasError ? AppColors.danger : focusPrimary,
+                      cursorColor: hasError ? dangerColor : focusPrimary,
                       cursorWidth: 2.0,
                       keyboardType: keyboardType,
                       textInputAction: textInputAction,
@@ -1420,17 +1421,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 padding: const EdgeInsets.only(left: 4),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline_rounded,
                       size: 13,
-                      color: AppColors.danger,
+                      color: dangerColor,
                     ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         formFieldState.errorText ?? '',
-                        style: const TextStyle(
-                          color: AppColors.danger,
+                        style: TextStyle(
+                          color: dangerColor,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),

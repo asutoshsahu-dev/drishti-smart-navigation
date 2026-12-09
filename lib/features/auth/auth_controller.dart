@@ -400,6 +400,7 @@ class AuthController extends Notifier<AuthState> {
       deviceRepo.clearCaches();
     }
     if (!ref.mounted) return;
+    ref.read(activeDeviceIdProvider.notifier).setDeviceId('DRISHTI_101');
     state = const AuthState(status: AuthStatus.unauthenticated);
   }
 
@@ -417,6 +418,7 @@ class AuthController extends Notifier<AuthState> {
         deviceRepo.clearCaches();
       }
       if (!ref.mounted) return false;
+      ref.read(activeDeviceIdProvider.notifier).setDeviceId('DRISHTI_101');
       state = const AuthState(status: AuthStatus.unauthenticated);
       return true;
     } on RequiresRecentLoginException catch (e) {

@@ -269,8 +269,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           validator: validator,
           builder: (field) {
             final hasError = field.hasError;
+            final dangerColor = AppColors.dangerFor(isDark);
             final borderColor = hasError
-                ? AppColors.danger
+                ? dangerColor
                 : (isFocused
                     ? focusColor
                     : (isDark
@@ -292,7 +293,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     boxShadow: (isFocused || hasError)
                         ? [
                             BoxShadow(
-                              color: (hasError ? AppColors.danger : focusColor)
+                              color: (hasError ? dangerColor : focusColor)
                                   .withValues(alpha: 0.14),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
@@ -309,7 +310,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       Icon(
                         prefixIcon,
                         color: hasError
-                            ? AppColors.danger
+                            ? dangerColor
                             : (isFocused ? focusColor : iconColor),
                         size: 19,
                       ),
@@ -319,7 +320,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           focusNode: focusNode,
                           controller: controller,
                           obscureText: obscureText,
-                          cursorColor: hasError ? AppColors.danger : focusColor,
+                          cursorColor: hasError ? dangerColor : focusColor,
                           cursorWidth: 2.0,
                           keyboardType: keyboardType,
                           textInputAction: textInputAction,
@@ -360,17 +361,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     padding: const EdgeInsets.only(left: 4),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error_outline_rounded,
                           size: 13,
-                          color: AppColors.danger,
+                          color: dangerColor,
                         ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             field.errorText ?? '',
-                            style: const TextStyle(
-                              color: AppColors.danger,
+                            style: TextStyle(
+                              color: dangerColor,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -734,51 +735,60 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                           onTap: () => setState(
                                             () => _rememberMe = !_rememberMe,
                                           ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 2,
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              minHeight: 48,
                                             ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                SizedBox(
-                                                  width: 20,
-                                                  height: 20,
-                                                  child: Checkbox(
-                                                    value: _rememberMe,
-                                                    activeColor:
-                                                        AppColors.primaryFor(
-                                                            isDark),
-                                                    shape:
-                                                        RoundedRectangleBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                        5,
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 4,
+                                                vertical: 6,
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  SizedBox(
+                                                    width: 20,
+                                                    height: 20,
+                                                    child: Checkbox(
+                                                      value: _rememberMe,
+                                                      activeColor:
+                                                          AppColors.primaryFor(
+                                                              isDark),
+                                                      shape:
+                                                          RoundedRectangleBorder(
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(
+                                                          5,
+                                                        ),
                                                       ),
+                                                      materialTapTargetSize:
+                                                          MaterialTapTargetSize
+                                                              .shrinkWrap,
+                                                      onChanged: (val) {
+                                                        setState(
+                                                          () => _rememberMe =
+                                                              val ?? true,
+                                                        );
+                                                      },
                                                     ),
-                                                    materialTapTargetSize:
-                                                        MaterialTapTargetSize
-                                                            .shrinkWrap,
-                                                    onChanged: (val) {
-                                                      setState(
-                                                        () => _rememberMe =
-                                                            val ?? true,
-                                                      );
-                                                    },
                                                   ),
-                                                ),
-                                                const SizedBox(width: 6),
-                                                Text(
-                                                  'Remember me',
-                                                  style: TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w500,
-                                                    color: isDark
-                                                        ? AppColors.slate300
-                                                        : AppColors.slate800,
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    'Remember me',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color: isDark
+                                                          ? AppColors.slate300
+                                                          : AppColors.slate800,
+                                                    ),
                                                   ),
-                                                ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ),

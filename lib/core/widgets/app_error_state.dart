@@ -40,48 +40,57 @@ class AppErrorState extends StatelessWidget {
             width: 1.2,
           ),
         ),
-        child: Row(
-          children: [
-            ExcludeSemantics(
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: dangerColor.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.error_outline_rounded,
-                  color: dangerColor,
-                  size: 22,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: (isDark
-                            ? AppTypography.cardHeadingDark
-                            : AppTypography.cardHeadingLight)
-                        .copyWith(fontSize: 14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+            final stackRetryBelow =
+                constraints.maxWidth < (textScale > 1.2 ? 360.0 : 300.0);
+
+            final infoRow = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: dangerColor.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.error_outline_rounded,
+                      color: dangerColor,
+                      size: 22,
+                    ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    message,
-                    style: isDark
-                        ? AppTypography.bodySmallDark
-                        : AppTypography.bodySmallLight,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: (isDark
+                                ? AppTypography.cardHeadingDark
+                                : AppTypography.cardHeadingLight)
+                            .copyWith(fontSize: 14),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        message,
+                        style: isDark
+                            ? AppTypography.bodySmallDark
+                            : AppTypography.bodySmallLight,
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            TextButton.icon(
+                ),
+              ],
+            );
+
+            final retryButton = TextButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: Text(retryLabel),
@@ -89,8 +98,31 @@ class AppErrorState extends StatelessWidget {
                 foregroundColor: AppColors.primaryFor(isDark),
                 minimumSize: const Size(48, 48),
               ),
-            ),
-          ],
+            );
+
+            if (stackRetryBelow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  infoRow,
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: retryButton,
+                  ),
+                ],
+              );
+            }
+
+            return Row(
+              children: [
+                Expanded(child: infoRow),
+                const SizedBox(width: 8),
+                retryButton,
+              ],
+            );
+          },
         ),
       );
     }

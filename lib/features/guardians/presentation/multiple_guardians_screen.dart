@@ -971,107 +971,148 @@ class _GuardianCard extends ConsumerWidget {
           const SizedBox(height: 14),
 
           // Contact details & quick action buttons
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.surfaceDark : AppColors.slate50,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => hasPhone
-                        ? _makeCall(context)
-                        : EditGuardianSheet.show(context, member),
-                    borderRadius: BorderRadius.circular(6),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Padding(
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                        child: Row(
-                          children: [
-                            Icon(
-                              hasPhone
-                                  ? Icons.phone_outlined
-                                  : Icons.email_outlined,
-                              size: 14,
-                              color: isDark
-                                  ? AppColors.slate400
-                                  : AppColors.slate500,
+          Builder(
+            builder: (context) {
+              final canEditMember = canManageMembers || isCurrentUser;
+              void handleMissingPhoneTap() {
+                if (canEditMember) {
+                  EditGuardianSheet.show(context, member);
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '${member.name} has no phone number saved yet.',
+                      ),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              }
+
+              return Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.surfaceDark : AppColors.slate50,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: hasPhone
+                            ? () => _makeCall(context)
+                            : (canEditMember
+                                ? () => EditGuardianSheet.show(context, member)
+                                : null),
+                        borderRadius: BorderRadius.circular(6),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 6,
+                              horizontal: 4,
                             ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                hasPhone
-                                    ? member.phone
-                                    : (member.email.isNotEmpty
-                                        ? member.email
-                                        : 'Add phone in Edit'),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  hasPhone
+                                      ? Icons.phone_outlined
+                                      : Icons.email_outlined,
+                                  size: 14,
                                   color: isDark
-                                      ? AppColors.slate300
-                                      : AppColors.slate600,
+                                      ? AppColors.slate400
+                                      : AppColors.slate500,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    hasPhone
+                                        ? member.phone
+                                        : (member.email.isNotEmpty
+                                            ? member.email
+                                            : (canEditMember
+                                                ? 'Add phone in Edit'
+                                                : 'No phone number added')),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark
+                                          ? AppColors.slate300
+                                          : AppColors.slate600,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 1. Call Button (48x48 accessible touch target)
+                        IconButton(
+                          icon: const Icon(Icons.call_rounded, size: 19),
+                          color: hasPhone
+                              ? (isDark
+                                  ? AppColors.success400
+                                  : AppColors.success500)
+                              : (isDark
+                                  ? AppColors.slate500
+                                  : AppColors.slate400),
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            padding: const EdgeInsets.all(8),
+                            backgroundColor: (hasPhone
+                                    ? AppColors.success500
+                                    : AppColors.slate400)
+                                .withValues(alpha: 0.12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          tooltip: hasPhone
+                              ? 'Call Guardian'
+                              : (canEditMember
+                                  ? 'Add Phone First'
+                                  : 'No Phone Available'),
+                          onPressed: hasPhone
+                              ? () => _makeCall(context)
+                              : (canEditMember || member.phone.isEmpty
+                                  ? handleMissingPhoneTap
+                                  : null),
+                        ),
+                        const SizedBox(width: 6),
+
+                        // 2. Edit Button (48x48 accessible touch target)
+                        if (canEditMember)
+                          IconButton(
+                            icon: const Icon(Icons.edit_outlined, size: 19),
+                            color: isDark
+                                ? AppColors.slate300
+                                : AppColors.slate700,
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              padding: const EdgeInsets.all(8),
+                              backgroundColor: isDark
+                                  ? AppColors.slate800.withValues(alpha: 0.8)
+                                  : AppColors.slate200.withValues(alpha: 0.7),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // 1. Call Button (48x48 accessible touch target)
-                    IconButton(
-                      icon: const Icon(Icons.call_rounded, size: 19),
-                      color: hasPhone
-                          ? (isDark ? AppColors.success400 : AppColors.success500)
-                          : (isDark ? AppColors.slate500 : AppColors.slate400),
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.all(8),
-                        backgroundColor: (hasPhone
-                                ? AppColors.success500
-                                : AppColors.slate400)
-                            .withValues(alpha: 0.12),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
-                      tooltip: hasPhone ? 'Call Guardian' : 'Add Phone First',
-                      onPressed: () => hasPhone
-                          ? _makeCall(context)
-                          : EditGuardianSheet.show(context, member),
-                    ),
-                    const SizedBox(width: 6),
+                            tooltip: 'Edit Guardian',
+                            onPressed: () =>
+                                EditGuardianSheet.show(context, member),
+                          ),
 
-                    // 2. Edit Button (48x48 accessible touch target)
-                    if (canManageMembers || isCurrentUser)
-                      IconButton(
-                        icon: const Icon(Icons.edit_outlined, size: 19),
-                        color: isDark ? AppColors.slate300 : AppColors.slate700,
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.all(8),
-                          backgroundColor: isDark
-                              ? AppColors.slate800.withValues(alpha: 0.8)
-                              : AppColors.slate200.withValues(alpha: 0.7),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        tooltip: 'Edit Guardian',
-                        onPressed: () => EditGuardianSheet.show(context, member),
-                      ),
-
-                    // 3. Delete Button with Safe Confirmation Dialog (48x48 accessible touch target)
-                    if (canManageMembers && !member.isPrimary) ...[
+                        // 3. Delete Button with Safe Confirmation Dialog (48x48 accessible touch target)
+                        if (canManageMembers && !member.isPrimary) ...[
                       const SizedBox(width: 6),
                       IconButton(
                         icon: const Icon(Icons.delete_outline_rounded, size: 19),
@@ -1122,11 +1163,13 @@ class _GuardianCard extends ConsumerWidget {
                           }
                         },
                       ),
-                    ],
-                  ],
-                ),
+                ],
               ],
             ),
+          ],
+        ),
+              );
+            },
           ),
         ],
       ),

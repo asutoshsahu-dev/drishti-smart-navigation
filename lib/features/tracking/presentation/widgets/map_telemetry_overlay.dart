@@ -328,6 +328,8 @@ class MapTelemetryOverlay extends ConsumerWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         child: Center(
+          widthFactor: 1.0,
+          heightFactor: 1.0,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(

@@ -5,7 +5,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 import 'package:latlong2/latlong.dart' as ll;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
@@ -14,6 +13,7 @@ import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/ios_back_button.dart';
 import '../../../core/widgets/loading_skeleton.dart';
+import '../../../core/widgets/map_attribution_layer.dart';
 import '../../../shared/models/geofence_zone.dart';
 import '../../../shared/models/location_point.dart';
 import '../../../shared/repositories/repository_providers.dart';
@@ -900,17 +900,9 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
           maxNativeZoom: isTerrain ? 17 : 19,
           maxZoom: 19,
         ),
-        fmap.RichAttributionWidget(
-          alignment: fmap.AttributionAlignment.bottomLeft,
-          attributions: [
-            fmap.TextSourceAttribution(
-              attributionText,
-              onTap: () => launchUrl(
-                attributionUri,
-                mode: LaunchMode.externalApplication,
-              ),
-            ),
-          ],
+        MapAttributionLayer(
+          text: attributionText,
+          url: attributionUri,
         ),
 
         // 2. Geofence Safe Zone Circle

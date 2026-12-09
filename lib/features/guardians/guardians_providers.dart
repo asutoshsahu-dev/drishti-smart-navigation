@@ -162,8 +162,7 @@ class GuardiansNotifier extends Notifier<List<GuardianMember>> {
             ];
             return;
           }
-          repo
-              .upsertGuardian(devId, _primarySeed!)
+          Future.sync(() => repo.upsertGuardian(devId, _primarySeed!))
               .catchError((Object e) {
             debugPrint('[GuardiansNotifier] Seed error: $e');
           });
@@ -198,8 +197,7 @@ class GuardiansNotifier extends Notifier<List<GuardianMember>> {
                       relationship: 'Authorized Guardian',
                       canManageSettings: false,
                     );
-              repo
-                  .upsertGuardian(devId, memberToSync)
+              Future.sync(() => repo.upsertGuardian(devId, memberToSync))
                   .catchError((Object e) {
                 debugPrint('[GuardiansNotifier] Join seed error: $e');
               });

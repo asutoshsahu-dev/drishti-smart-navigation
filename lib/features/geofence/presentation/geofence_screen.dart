@@ -12,7 +12,6 @@ import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' as ll;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/config/env_config.dart';
@@ -21,6 +20,7 @@ import '../../../core/widgets/app_dialog.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/ios_back_button.dart';
+import '../../../core/widgets/map_attribution_layer.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../shared/models/geofence_zone.dart';
 import '../../../shared/repositories/repository_providers.dart';
@@ -1305,18 +1305,11 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                               maxNativeZoom: 19,
                               maxZoom: 19,
                             ),
-                            fmap.RichAttributionWidget(
-                              alignment: fmap.AttributionAlignment.bottomLeft,
-                              attributions: [
-                                fmap.TextSourceAttribution(
-                                  'OpenStreetMap contributors',
-                                  onTap: () => launchUrl(
-                                    Uri.parse(
-                                        'https://www.openstreetmap.org/copyright'),
-                                    mode: LaunchMode.externalApplication,
-                                  ),
-                                ),
-                              ],
+                            MapAttributionLayer(
+                              text: 'OpenStreetMap contributors',
+                              url: Uri.parse(
+                                'https://www.openstreetmap.org/copyright',
+                              ),
                             ),
                             fmap.CircleLayer(
                               circles: [

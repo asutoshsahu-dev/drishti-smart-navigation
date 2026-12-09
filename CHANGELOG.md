@@ -137,3 +137,6 @@ All notable updates to the **Drishti (`smart_navigation`)** Guardian App follow 
 
 ## [1.5.20+38] - 2026-12-08
 - Audit fixes: geofence single-fix deduplication and reverse-geocode race guard, guardian SOS banner overflow and async feedback, vision unpaired SOS guard, dark-mode SnackBar contrast, LiveMap SDK guard, and 48dp touch targets
+
+## [1.5.21+39] - 2026-12-09
+- Harden Firestore list/guardian rules, fix MapTelemetryOverlay chip wrapping and AppErrorState 320dp layout overflow, resolve PairDeviceScreen ID dialog validation and dispose race, fix dark-mode error contrast and >=48dp touch targets, prevent unauthorized missing-phone edit redirects, bound offline FCM token cleanup timeout, and reset active device ID on sign-out.

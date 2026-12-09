@@ -219,6 +219,7 @@ service cloud.firestore {
     function isValidStringIdList(items, maxCount, maxLen) {
       return items is list &&
         items.size() <= maxCount &&
+        items.size() <= 20 &&
         isValidStringIdSlot(items, 0, maxLen) &&
         isValidStringIdSlot(items, 1, maxLen) &&
         isValidStringIdSlot(items, 2, maxLen) &&
@@ -228,7 +229,17 @@ service cloud.firestore {
         isValidStringIdSlot(items, 6, maxLen) &&
         isValidStringIdSlot(items, 7, maxLen) &&
         isValidStringIdSlot(items, 8, maxLen) &&
-        isValidStringIdSlot(items, 9, maxLen);
+        isValidStringIdSlot(items, 9, maxLen) &&
+        isValidStringIdSlot(items, 10, maxLen) &&
+        isValidStringIdSlot(items, 11, maxLen) &&
+        isValidStringIdSlot(items, 12, maxLen) &&
+        isValidStringIdSlot(items, 13, maxLen) &&
+        isValidStringIdSlot(items, 14, maxLen) &&
+        isValidStringIdSlot(items, 15, maxLen) &&
+        isValidStringIdSlot(items, 16, maxLen) &&
+        isValidStringIdSlot(items, 17, maxLen) &&
+        isValidStringIdSlot(items, 18, maxLen) &&
+        isValidStringIdSlot(items, 19, maxLen);
     }
 
     function isValidUser(data) {
@@ -657,7 +668,7 @@ service cloud.firestore {
               request.resource.data.role == resource.data.role &&
               (
                 ('canManageSettings' in resource.data && request.resource.data.canManageSettings == resource.data.canManageSettings) ||
-                (!('canManageSettings' in resource.data) && (!('canManageSettings' in request.resource.data) || request.resource.data.canManageSettings == false))
+                (!('canManageSettings' in resource.data) && (!('canManageSettings' in request.resource.data) || request.resource.data.canManageSettings == (resource.data.role != 'emergencyOnly')))
               ) &&
               (!('canViewLiveLocation' in resource.data) || request.resource.data.canViewLiveLocation == resource.data.canViewLiveLocation)
             )

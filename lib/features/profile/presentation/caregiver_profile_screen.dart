@@ -1224,7 +1224,7 @@ class _EditGuardianProfileSheetState
     final requestedName = _nameController.text.trim();
     final requestedPhone = _phoneController.text.trim();
     final requestedEmail = _emailController.text.trim();
-    final requestedPassword = _passwordController.text.trim();
+    final rawPassword = _passwordController.text;
 
     final success = await ref
         .read(authControllerProvider.notifier)
@@ -1233,7 +1233,7 @@ class _EditGuardianProfileSheetState
           phoneNumber: requestedPhone.isNotEmpty ? requestedPhone : null,
           clearPhoneNumber: requestedPhone.isEmpty,
           email: requestedEmail,
-          newPassword: requestedPassword.isNotEmpty ? requestedPassword : null,
+          newPassword: rawPassword.isNotEmpty ? rawPassword : null,
         );
 
     if (!mounted) return;
@@ -1246,6 +1246,7 @@ class _EditGuardianProfileSheetState
           requestedEmail.toLowerCase() != previousEmail &&
               syncedEmail.toLowerCase() != requestedEmail.toLowerCase();
 
+      var circleSyncFailed = false;
       try {
         final guardians = ref.read(guardiansListProvider);
         final targetUid = syncedUser?.uid;
@@ -1260,13 +1261,18 @@ class _EditGuardianProfileSheetState
                 email: syncedEmail,
               );
         }
-      } catch (_) {}
+      } catch (e) {
+        circleSyncFailed = true;
+        debugPrint('[CaregiverProfile] Guardian circle sync warning: $e');
+      }
 
       if (!mounted) return;
 
       final message = emailPendingVerification
           ? 'Profile updated! Verification email sent to $requestedEmail.'
-          : '✓ Guardian profile details updated successfully!';
+          : (circleSyncFailed
+              ? 'Account saved, but Guardian Circle sync will retry when online.'
+              : '✓ Guardian profile details updated successfully!');
       Navigator.of(context).pop();
       widget.onSaved(message);
     } else {
@@ -1434,12 +1440,11 @@ class _EditGuardianProfileSheetState
                   prefixIcon: Icons.lock_outline_rounded,
                   obscureText: _obscurePassword,
                   validator: (val) {
-                    final trimmed = val?.trim() ?? '';
-                    if (trimmed.isEmpty &&
-                        _confirmPasswordController.text.isEmpty) {
+                    final raw = val ?? '';
+                    if (raw.isEmpty && _confirmPasswordController.text.isEmpty) {
                       return null;
                     }
-                    return PasswordValidator.validate(trimmed);
+                    return PasswordValidator.validate(raw);
                   },
                   suffixIcon: IconButton(
                     tooltip: _obscurePassword ? 'Show password' : 'Hide password',
@@ -1461,7 +1466,7 @@ class _EditGuardianProfileSheetState
                   prefixIcon: Icons.lock_outline_rounded,
                   obscureText: _obscureConfirm,
                   validator: (val) {
-                    if (_passwordController.text.trim().isEmpty &&
+                    if (_passwordController.text.isEmpty &&
                         (val?.isEmpty ?? true)) {
                       return null;
                     }

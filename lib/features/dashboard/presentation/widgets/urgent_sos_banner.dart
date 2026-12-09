@@ -177,7 +177,7 @@ class UrgentSosBanner extends ConsumerWidget {
                 label: 'Respond to Emergency SOS',
                 icon: Icons.shield,
                 variant: AppButtonVariant.danger,
-                minHeight: 46,
+                minHeight: 48,
                 fontSize: 12.5,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -211,7 +211,7 @@ class UrgentSosBanner extends ConsumerWidget {
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 46),
+                  minimumSize: const Size(48, 48),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 12,

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -15,20 +16,26 @@ import 'package:smart_navigation/app/theme/app_theme.dart';
 import 'package:smart_navigation/core/services/auth_storage_service.dart';
 import 'package:smart_navigation/core/services/emergency_alert_service.dart';
 import 'package:smart_navigation/core/services/offline_sync_queue.dart';
+import 'package:smart_navigation/core/widgets/app_error_state.dart';
 import 'package:smart_navigation/core/widgets/status_badge.dart';
 import 'package:smart_navigation/features/auth/auth_controller.dart';
 import 'package:smart_navigation/features/auth/presentation/login_screen.dart';
+import 'package:smart_navigation/features/auth/presentation/pair_device_screen.dart';
 import 'package:smart_navigation/features/auth/presentation/register_screen.dart';
 import 'package:smart_navigation/features/dashboard/dashboard_providers.dart';
 import 'package:smart_navigation/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:smart_navigation/features/dashboard/presentation/widgets/urgent_sos_banner.dart';
 import 'package:smart_navigation/features/geofence/geofence_providers.dart';
 import 'package:smart_navigation/features/geofence/presentation/geofence_screen.dart';
 import 'package:smart_navigation/features/guardians/guardians_providers.dart';
 import 'package:smart_navigation/features/guardians/presentation/multiple_guardians_screen.dart';
+import 'package:smart_navigation/features/guardians/presentation/widgets/edit_guardian_sheet.dart';
 import 'package:smart_navigation/features/legal/presentation/legal_screen.dart';
 import 'package:smart_navigation/features/notifications/notification_providers.dart';
+import 'package:smart_navigation/features/profile/presentation/caregiver_profile_screen.dart';
 import 'package:smart_navigation/features/sos/presentation/sos_emergency_screen.dart';
 import 'package:smart_navigation/features/tracking/presentation/live_map_screen.dart';
+import 'package:smart_navigation/features/tracking/presentation/widgets/map_telemetry_overlay.dart';
 import 'package:smart_navigation/features/vision_assist/models/assistive_vision_mode.dart';
 import 'package:smart_navigation/features/vision_assist/presentation/assistive_vision_screen.dart';
 import 'package:smart_navigation/features/vision_assist/presentation/vision_assist_controller.dart';
@@ -43,6 +50,7 @@ import 'package:smart_navigation/shared/models/location_point.dart';
 import 'package:smart_navigation/shared/models/sos_event.dart';
 import 'package:smart_navigation/shared/repositories/auth_repository.dart';
 import 'package:smart_navigation/shared/repositories/emergency_repository.dart';
+import 'package:smart_navigation/shared/repositories/guardian_repository.dart';
 import 'package:smart_navigation/shared/repositories/in_memory_data_store.dart';
 import 'package:smart_navigation/shared/repositories/repository_providers.dart';
 
@@ -338,9 +346,21 @@ void main() {
       'EmergencyAlertService modal popup scrolls without overflow at 320x568 / 1.50x and handles missing GoRouter',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
+        const vibrationChannel = MethodChannel('vibration');
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(vibrationChannel, (call) async {
+          if (call.method == 'hasVibrator' ||
+              call.method == 'hasAmplitudeControl' ||
+              call.method == 'hasCustomVibrationsSupport') {
+            return false;
+          }
+          return null;
+        });
         tester.view.physicalSize = const Size(320, 568);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(vibrationChannel, null);
           EmergencyAlertService().stopAlert();
           tester.view.resetPhysicalSize();
         });
@@ -1303,6 +1323,442 @@ void main() {
       );
     });
   });
+
+  group('Comprehensive Audit Fixes Regression Tests', () {
+    testWidgets(
+      'MapTelemetryOverlay keeps route history chips horizontal in Wrap rather than stacking',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final now = DateTime.now();
+        final loc = LocationPoint(
+          latitude: 20.2961,
+          longitude: 85.8245,
+          accuracyMeters: 4.0,
+          recordedAt: now,
+          receivedAt: now,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              liveConnectionTickerProvider.overrideWithValue(const AsyncData(0)),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Scaffold(body: MapTelemetryOverlay(location: loc)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final y1h = tester.getTopLeft(find.text('1h')).dy;
+        final y6h = tester.getTopLeft(find.text('6h')).dy;
+        final y12h = tester.getTopLeft(find.text('12h')).dy;
+        final chipSize = tester.getSize(
+          find.ancestor(of: find.text('1h'), matching: find.byType(InkWell)),
+        );
+
+        expect(y6h, equals(y1h));
+        expect(y12h, equals(y1h));
+        expect(chipSize.width, greaterThanOrEqualTo(48.0));
+        expect(chipSize.width, lessThan(80.0));
+        expect(chipSize.height, greaterThanOrEqualTo(48.0));
+
+        // On 480dp width (or with normal UI fonts), all four chips share one horizontal row.
+        tester.view.physicalSize = const Size(480, 800);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.text('24h')).dy,
+          equals(tester.getTopLeft(find.text('1h')).dy),
+        );
+      },
+    );
+
+    testWidgets(
+      'AppErrorState(compact: true) renders without overflow or text crush at 320dp and 1.50x text scale',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(320, 640),
+                  textScaler: TextScaler.linear(1.5),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: AppErrorState(
+                    compact: true,
+                    title: 'Could not load notifications',
+                    message: 'Check your internet connection and try again.',
+                    onRetry: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final titleSize =
+            tester.getSize(find.text('Could not load notifications'));
+        expect(titleSize.width, greaterThanOrEqualTo(120.0));
+      },
+    );
+
+    testWidgets(
+      'UrgentSosBanner action buttons enforce >= 48x48dp touch targets',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final event = SosEvent(
+          eventId: 'sos_touch_1',
+          deviceId: 'DRISHTI_101',
+          latitude: 20.3,
+          longitude: 85.8,
+          accuracyMeters: 5,
+          status: SosStatus.triggered,
+          recordedAt: DateTime.now(),
+          receivedAt: DateTime.now(),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Scaffold(body: UrgentSosBanner(event: event)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final btn1Size = tester.getSize(
+          find.ancestor(
+            of: find.text('Respond to Emergency SOS'),
+            matching: find.byType(ElevatedButton),
+          ),
+        );
+        final btn2Size = tester.getSize(
+          find.ancestor(
+            of: find.text('Track Live on Map'),
+            matching: find.byType(OutlinedButton),
+          ),
+        );
+        expect(btn1Size.height, greaterThanOrEqualTo(48.0));
+        expect(btn1Size.width, greaterThanOrEqualTo(48.0));
+        expect(btn2Size.height, greaterThanOrEqualTo(48.0));
+        expect(btn2Size.width, greaterThanOrEqualTo(48.0));
+      },
+    );
+
+    testWidgets(
+      'LoginScreen dark-mode danger contrast meets AA and Remember me target is >= 48dp',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        expect(
+          _contrastRatio(AppColors.dangerFor(true), AppColors.surfaceDark),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          _contrastRatio(AppColors.dangerFor(true), AppColors.surfaceInsetDark),
+          greaterThanOrEqualTo(4.5),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: const LoginScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final inkWell = find
+            .ancestor(of: find.text('Remember me'), matching: find.byType(InkWell))
+            .first;
+        expect(tester.getSize(inkWell).height, greaterThanOrEqualTo(48.0));
+      },
+    );
+
+    testWidgets(
+      'PairDeviceScreen Edit Cane ID validates ID format, avoids dispose race, and resets stale PIN state',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        SharedPreferences.setMockInitialValues({});
+        await AuthStorageService.initialize();
+        final store = InMemoryDataStore()..reset();
+        await store.signUpWithEmailAndPassword(
+          email: 'pair_audit@drishti.app',
+          password: 'Password@123',
+          displayName: 'Pair Audit User',
+          phoneNumber: '+919999999999',
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              inMemoryStoreProvider.overrideWithValue(store),
+              authRepositoryProvider.overrideWithValue(store),
+              deviceRepositoryProvider.overrideWithValue(store),
+              liveConnectionTickerProvider.overrideWithValue(const AsyncData(0)),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const PairDeviceScreen(),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, 'A!');
+        await tester.tap(find.text('Use Cane ID'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('Use 3-50 characters:'),
+          findsOneWidget,
+        );
+
+        await tester.enterText(find.byType(TextField).last, 'DRISHTI_202');
+        await tester.tap(find.text('Use Cane ID'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('DRISHTI_202 • Enter 4-Digit Code'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'MultipleGuardiansScreen prevents unauthorized user from opening EditGuardianSheet on missing phone tap',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        SharedPreferences.setMockInitialValues({});
+        await AuthStorageService.initialize();
+
+        final store = InMemoryDataStore()..reset();
+        await tester.runAsync(() async {
+          await store.signUpWithEmailAndPassword(
+            email: 'emerg_audit@drishti.app',
+            password: 'Password@123',
+            displayName: 'Emergency Helper',
+            phoneNumber: '+919999999999',
+          );
+          final emergUser = store.currentUser!;
+          store.authenticateWithPairedDevice('DRISHTI_101');
+          final lookup = await store.lookupGuardianByCode(emergUser.guardianCode);
+          await store.addGuardianByCode(
+            deviceId: 'DRISHTI_101',
+            guardian: lookup!,
+            relationship: 'Friend',
+            role: GuardianRole.emergencyOnly,
+          );
+          await store.signInWithEmailAndPassword(
+            email: 'emerg_audit@drishti.app',
+            password: 'Password@123',
+          );
+        });
+        final currentUser = store.currentUser!;
+        final now = DateTime.now();
+        final actualMembers = [
+          GuardianMember(
+            id: 'user_caregiver_01',
+            name: 'Owner',
+            relationship: 'Mother',
+            phone: '+911111111111',
+            email: 'guardian@example.com',
+            role: GuardianRole.primary,
+            status: GuardianStatus.active,
+            isPrimary: true,
+            joinedAt: now,
+          ),
+          GuardianMember(
+            id: 'u_sec',
+            name: 'Other Guardian',
+            relationship: 'Brother',
+            phone: '',
+            email: 'b@d.app',
+            role: GuardianRole.secondary,
+            status: GuardianStatus.active,
+            isPrimary: false,
+            joinedAt: now,
+          ),
+          GuardianMember(
+            id: currentUser.uid,
+            name: 'Emergency Helper',
+            relationship: 'Friend',
+            phone: '+919999999999',
+            email: 'emerg_audit@drishti.app',
+            role: GuardianRole.emergencyOnly,
+            status: GuardianStatus.active,
+            isPrimary: false,
+            joinedAt: now,
+            canManageSettings: false,
+          ),
+        ];
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              inMemoryStoreProvider.overrideWithValue(store),
+              authRepositoryProvider.overrideWithValue(store),
+              deviceRepositoryProvider.overrideWithValue(store),
+              guardianRepositoryProvider.overrideWithValue(store),
+              liveConnectionTickerProvider.overrideWithValue(const AsyncData(0)),
+              guardiansListProvider
+                  .overrideWith(() => GuardiansNotifier(initial: actualMembers)),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const MultipleGuardiansScreen(),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byTooltip('Add Phone First'), findsNothing);
+        expect(find.byTooltip('No Phone Available'), findsOneWidget);
+        await tester.tap(find.byTooltip('No Phone Available'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(EditGuardianSheet), findsNothing);
+        expect(
+          find.text('Other Guardian has no phone number saved yet.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'CaregiverProfileScreen Edit Profile surfaces partial-sync warning when Guardian Circle update fails',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        SharedPreferences.setMockInitialValues({});
+        await AuthStorageService.initialize();
+
+        final store = InMemoryDataStore()..reset();
+        store.authenticateWithPairedDevice('DRISHTI_101');
+        final failingRepo = _AuditFailingGuardianRepo(store);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              inMemoryStoreProvider.overrideWithValue(store),
+              authRepositoryProvider.overrideWithValue(store),
+              deviceRepositoryProvider.overrideWithValue(store),
+              guardianRepositoryProvider.overrideWithValue(failingRepo),
+              liveConnectionTickerProvider.overrideWithValue(const AsyncData(0)),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const CaregiverProfileScreen(),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await tester.tap(find.text('Edit'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save Profile Changes'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Account saved, but Guardian Circle sync will retry when online.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    test(
+      'AuthController signOut resets activeDeviceIdProvider back to DRISHTI_101',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        await AuthStorageService.initialize();
+        final store = InMemoryDataStore()..reset();
+        store.authenticateWithPairedDevice('CANE_CUSTOM_99');
+
+        final container = ProviderContainer(
+          overrides: [
+            inMemoryStoreProvider.overrideWithValue(store),
+            authRepositoryProvider.overrideWithValue(store),
+            deviceRepositoryProvider.overrideWithValue(store),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(activeDeviceIdProvider.notifier).setDeviceId('CANE_CUSTOM_99');
+        expect(container.read(activeDeviceIdProvider), 'CANE_CUSTOM_99');
+
+        await container.read(authControllerProvider.notifier).signOut();
+        expect(container.read(activeDeviceIdProvider), 'DRISHTI_101');
+      },
+    );
+
+    test(
+      'firestore.rules validates all 20 list slots and aligns secondary guardian canManageSettings default',
+      () {
+        final rules = File('firestore.rules').readAsStringSync();
+        for (var i = 0; i < 20; i++) {
+          expect(
+            rules.contains('isValidStringIdSlot(items, $i, maxLen)'),
+            isTrue,
+            reason: 'Missing slot $i check in isValidStringIdList',
+          );
+        }
+        expect(
+          rules.contains(
+            "request.resource.data.canManageSettings == (resource.data.role != 'emergencyOnly')",
+          ),
+          isTrue,
+        );
+      },
+    );
+  });
+}
+
+class _AuditFailingGuardianRepo implements GuardianRepository {
+  final InMemoryDataStore inner;
+  _AuditFailingGuardianRepo(this.inner);
+
+  @override
+  Future<void> removeGuardian(String deviceId, String guardianId) =>
+      inner.removeGuardian(deviceId, guardianId);
+
+  @override
+  Future<void> upsertGuardian(String deviceId, GuardianMember member) async =>
+      throw Exception('[cloud_firestore/permission-denied] Simulated sync error');
+
+  @override
+  Stream<List<GuardianMember>> watchGuardians(String deviceId) =>
+      inner.watchGuardians(deviceId);
 }
 
 class _PairThrowingAuthRepo implements AuthRepository {
