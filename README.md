@@ -1,12 +1,18 @@
-# Drishti Smart Navigation Cane (`DRISHTI_101`) — `v1.5.20+38`
+# Drishti Smart Navigation Cane (`DRISHTI_101`) — `v1.5.22+40` (Final Release)
 
+[![Status](https://img.shields.io/badge/Project%20Status-Examined%20in%20Exhibition%20%28Final%20Build%29-15803D)](#project-status--final-release-note)
 [![CI](https://github.com/asutoshsahu-dev/drishti-smart-navigation/actions/workflows/ci.yml/badge.svg)](https://github.com/asutoshsahu-dev/drishti-smart-navigation/actions/workflows/ci.yml)
-[![Flutter Tests](https://img.shields.io/badge/Flutter%20Tests-256%20passing-15803D)](#verification-automated-tests--troubleshooting)
+[![Flutter Tests](https://img.shields.io/badge/Flutter%20Tests-267%20passing-15803D)](#verification-automated-tests--troubleshooting)
 [![Cloud Functions Tests](https://img.shields.io/badge/Node%20Tests-13%20passing-15803D)](#verification-automated-tests--troubleshooting)
 [![Platform](https://img.shields.io/badge/Platform-Android%20API%2024%2B-2563EB)](#software-sdks-native-assets--permissions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > End-to-end assistive mobility, live GPS tracking, safe-zone geofencing, emergency SOS dispatch, and bilingual (English / Hindi) AI Vision ecosystem pairing an **ESP32 Smart Cane** with a **Flutter Android App** and **Firebase Cloud Backend**.
+
+### Project Status & Final Release Note
+
+- **Final Milestone (`2026-12-13`):** The Drishti Smart Navigation Cane (`DRISHTI_101`) hardware prototype, ESP32 firmware (`1.5.0-hardened`), Firebase Cloud Backend, and Guardian Android application (`v1.5.22+40`) were **formally examined at the project exhibition** and this repository is now **officially archived/closed as the final release build** by **Team Technocrat**.
+- **Reproducible Build:** Every build requirement, environment template, keystore configuration, firmware pinout, and verification command below is pinned to the verified `v1.5.22+40` state so any new developer can reproduce both the offline simulator build and full live Firebase + ESP32 hardware build from scratch.
 
 *(Platform support: engineered and built for **Android** API 24+ right now; no iOS or Web targets are configured.)*
 
@@ -16,7 +22,7 @@
 
 1. [System Architecture & Operating Modes](#system-architecture--operating-modes)
 2. [Engineering Trade-offs & Design Decisions](#engineering-trade-offs--design-decisions)
-3. [Recent Updates (`v1.5.19+37` – `v1.5.20+38`)](#recent-updates-v151937--v152038)
+3. [Final Release Summary (`v1.5.21+39` – `v1.5.22+40`)](#final-release-summary-v152139--v152240)
 4. [Complete Repository Map](#complete-repository-map)
 5. [Hardware Bill of Materials (BOM)](#hardware-bill-of-materials-bom)
 6. [Pin-to-Pin ESP32 Wiring Guide & Schematics](#pin-to-pin-esp32-wiring-guide--schematics)
@@ -24,7 +30,7 @@
 8. [Zero-to-Working Setup: Step-by-Step Guide](#zero-to-working-setup-step-by-step-guide)
 9. [First Boot, Pairing & End-to-End Walkthrough](#first-boot-pairing--end-to-end-walkthrough)
 10. [Verification, Automated Tests & Troubleshooting](#verification-automated-tests--troubleshooting)
-11. [Known Limitations, Roadmap & Security Policy](#known-limitations-roadmap--security-policy)
+11. [Final Closure Status, Limitations & Security Policy](#final-closure-status-limitations--security-policy)
 12. [Disclaimer](#disclaimer)
 
 ---
@@ -94,12 +100,12 @@ sequenceDiagram
 
 ---
 
-## Recent Updates (`v1.5.19+37` – `v1.5.20+38`)
+## Final Release Summary (`v1.5.21+39` – `v1.5.22+40`)
 
-- **Mapping & Geofencing Reliability:** Upgraded `flutter_map` (`^8.3.2` with `RichAttributionWidget`), refactored `LiveMapScreen` overlay stacking via `LayoutBuilder`, gated the Google Maps SDK toggle on `GOOGLE_MAPS_API_KEY`, deduplicated single outside GPS fixes in `GeofenceEngineNotifier` across zone edits/stream replays, added request sequencing & manual-label edit guards to `GeofenceScreen._reverseGeocode`, and tightened server geofence numeric coordinate checks (`functions/geofence_and_hmac.js`).
-- **Emergency SOS & Accessibility:** Blocked unpaired Vision Assist SOS triggers safely, scoped parent `ScaffoldMessenger` across async SOS dialog closes in `MultipleGuardiansScreen` with confirmation/error feedback, fixed compact `320dp` (`1.50x` text scale) `RenderFlex` overflows in `_SosCoordinationBanner` and `_GuardianCard`, enforced WCAG AA (`>= 4.5:1`) contrast across Light/Dark themes and SnackBars, and standardized `>= 48x48dp` interactive hit targets across screens.
-- **ESP32 Firmware Hardening:** Added `2.5s` boot grace + multi-sample (`~24ms`) SOS button EMI debouncing, refined FC-37 rain sensor threshold gating (`AO <= 3500` guard), cleared stale NVS UIDs on `EMAIL_EXISTS`, and ensured Spark Auth token readiness across GPS/command/config syncs.
-- **Verification Coverage:** Expanded tests to **256 Flutter tests** (including [audit_regression_test.dart](test/audit_regression_test.dart)) and **13 Cloud Functions unit tests** ([geofence_and_hmac.test.js](functions/geofence_and_hmac.test.js)). Full changelog in [CHANGELOG.md](CHANGELOG.md).
+- **Final Deep Code, UI & Accessibility Audit (`v1.5.22+40`):** Fixed `_ForgotPasswordSheet` to inspect `AuthController.sendPasswordResetEmail` results and surface real errors instead of showing false confirmation, guarded `PairDeviceScreen` hardware link approval (`approveDeviceAuthRequest`) with error handling and feedback, fixed `NotificationCenterSheet` header/empty-state overflow and WCAG AA contrast at `320x568` (`1.50x` text scale), improved `1.50x` wrapping/scaling across `QuickActionsGrid`, `UrgentSosBanner`, `LegalScreen`, `SosHistoryScreen`, `LiveMapScreen`, and `MapTelemetryOverlay`, sanitized SOS SnackBar errors, and completed TalkBack semantics and tooltips across Dashboard, PairDevice, Geofence, Guardians, Profile, Notifications, and Map attribution.
+- **Rules, Validation & Auth Hardening (`v1.5.21+39`):** Hardened Firestore list/guardian rules, fixed `MapTelemetryOverlay` chip wrapping and `AppErrorState` `320dp` overflow, resolved `PairDeviceScreen` ID dialog validation and dispose race, prevented unauthorized missing-phone edit redirects, bounded offline FCM token cleanup timeouts, and reset active device IDs cleanly on sign-out.
+- **Mapping, Firmware & Core Hardening (`v1.5.19+37` – `v1.5.20+38`):** `flutter_map ^8.4.0` integration with `ExpandableAttributionLayer`, `LayoutBuilder` map overlays, Google Maps SDK gating on `GOOGLE_MAPS_API_KEY`, geofence hysteresis/sequence guards, `2.5s` boot grace + `24ms` ESP32 SOS EMI debouncing, and FC-37 `AO <= 3500` rain threshold guard.
+- **Final Verification Coverage:** Expanded automated verification to **267 Flutter unit/widget/regression tests** across 17 files in `test/` and **13 Cloud Functions unit tests** ([geofence_and_hmac.test.js](functions/geofence_and_hmac.test.js)). Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -118,7 +124,7 @@ smart_navigation/
 │   │   └── theme/                               # AppColors, AppTheme, AppTypography, ThemeController
 │   ├── core/
 │   │   ├── config/env_config.dart               # Compile-time env access (Groq, Google Maps, USE_FIREBASE)
-│   │   ├── constants/app_version.dart           # Synchronized SemVer (1.5.20+38)
+│   │   ├── constants/app_version.dart           # Synchronized SemVer (1.5.22+40)
 │   │   ├── localization/app_language.dart       # Shared English / Hindi UI & speech preference
 │   │   ├── services/                            # EmergencyAlertService, NotificationService, FcmPushService,
 │   │   │                                        # OfflineSyncQueue, AuthStorageService, GeofenceAlertService,
@@ -162,7 +168,7 @@ smart_navigation/
 ├── firestore.indexes.json                       # Composite /commands index + /seenSignatures TTL override
 ├── firebase.json                                # Firebase CLI deployment manifest
 ├── tool/                                        # run_with_env.ps1, build_apk_with_env.ps1, bump_version.ps1
-├── test/                                        # 256 Flutter tests across 15 suites + audit_regression_test.dart
+├── test/                                        # 267 Flutter tests across 17 test suites
 ├── .env.example                                 # Template for gitignored .env runtime defines
 ├── CHANGELOG.md                                 # Release history
 └── README.md                                    # Complete hardware + software documentation (this file)
@@ -288,19 +294,19 @@ smart_navigation/
 
 | Layer | Verified Tooling & Versions |
 | :--- | :--- |
-| **Flutter & Dart** | Flutter SDK `>= 3.44.0` (pinned to `3.47.1` in [CI](.github/workflows/ci.yml)), Dart SDK `^3.12.0` (`flutter_lints ^6.0.0`) |
+| **Flutter & Dart** | Flutter SDK **`3.47.1`** (`stable`, pinned in [CI](.github/workflows/ci.yml)), Dart SDK `3.13.1` (`^3.12.0` constraint in `pubspec.yaml`, `flutter_lints ^6.0.0`) |
 | **Android Build Chain** | Android SDK `compileSdk 37`, `minSdk >= 24`, JDK **17**, Gradle **9.3.1**, AGP **9.1.0**, Kotlin **2.4.0** |
 | **Native ML & Depth** | `com.google.mediapipe:tasks-vision:0.10.35` + pre-bundled `android/app/src/main/assets/efficientdet_lite2.tflite`; optional `com.google.ar:core:1.57.0` (`enableArCoreDepth = false` default); `desugar_jdk_libs:2.1.5` |
-| **ESP32 Firmware** | **Arduino IDE 2.x** + **ESP32 Arduino Core 3.x** (`espressif`) + **`TinyGPSPlus`** library |
+| **ESP32 Firmware** | **Arduino IDE 2.x** + **ESP32 Arduino Core 3.x** (`espressif`) + **`TinyGPSPlus`** library (`FIRMWARE_VERSION "1.5.0-hardened"`) |
 | **Cloud Backend** | **Node.js 22**, **Firebase CLI** (`firebase-tools`), `firebase-admin ^14.5.1`, `firebase-functions ^7.4.0` |
 
 ### Flutter Dependencies (`pubspec.yaml`)
 
-- **State & Navigation:** `flutter_riverpod ^3.4.3`, `go_router ^18.1.2`
-- **Firebase:** `firebase_core ^5.1.0`, `firebase_auth ^7.0.1`, `cloud_firestore ^7.1.0`, `firebase_messaging ^17.0.1`
-- **Maps & Location:** `flutter_map ^8.3.2`, `latlong2 ^0.10.1`, `google_maps_flutter ^2.18.1`, `geolocator ^14.1.2`
-- **Camera, Audio & Notifications:** `camera ^0.12.2`, `flutter_tts ^4.2.5`, `vibration ^3.2.1`, `flutter_local_notifications ^23.0.2`
-- **Networking & Storage:** `shared_preferences ^2.3.2`, `http ^1.2.2`, `url_launcher ^6.3.0`, `intl ^0.20.2`, `uuid ^4.5.1`
+- **State & Navigation:** `flutter_riverpod ^3.5.0`, `go_router ^18.2.0`
+- **Firebase:** `firebase_core ^5.2.0`, `firebase_auth ^7.1.0`, `cloud_firestore ^7.2.0`, `firebase_messaging ^17.1.0`
+- **Maps & Location:** `flutter_map ^8.4.0`, `latlong2 ^0.10.1`, `google_maps_flutter ^2.20.1`, `geolocator ^14.2.0`
+- **Camera, Audio & Notifications:** `camera ^0.12.2`, `flutter_tts ^4.2.5`, `vibration ^3.3.0`, `flutter_local_notifications ^23.0.4`
+- **Networking & Storage:** `shared_preferences ^2.5.6`, `http ^1.6.0`, `url_launcher ^6.3.3`, `intl ^0.20.3`, `uuid ^4.6.0`
 
 ### Android Permissions (`android/app/src/main/AndroidManifest.xml`)
 
@@ -410,9 +416,10 @@ FIREBASE_STORAGE_BUCKET=your-firebase-project-id.firebasestorage.app
    ```
 4. Connect ESP32 via USB-C, select Board **ESP32 Dev Module**, upload `firmware/esp32_smart_cane/sketch/sketch.ino`, and open Serial Monitor at **115200 baud**. You should see Wi-Fi connect and clean telemetry syncs (`HTTP 200`).
 
-### Step 6 — Android Release Signing (Only Needed for Play Store / Signed Release APKs)
+### Step 6 — Android Release Signing (Required for Release APKs / AABs)
 
-Copy `android/key.properties.example` to gitignored `android/key.properties` and point to your upload `.jks` keystore (`.\tool\build_apk_with_env.ps1 --release`), or pass `-PallowDebugReleaseSigning=true` for local unsigned-style release testing.
+- **Signed Play Store / Production APK:** Copy `android/key.properties.example` to gitignored `android/key.properties`, point `storeFile` to your upload `.jks` keystore (`storePassword`, `keyPassword`, `keyAlias`), and run `.\tool\build_apk_with_env.ps1 --release`.
+- **Local Testing Release Build (No Upload Keystore):** Run `.\tool\build_apk_with_env.ps1 --release -PallowDebugReleaseSigning=true` to build an R8-minified release APK signed with the local debug keystore. (By design, release Gradle builds fail closed unless either `android/key.properties` exists or `-PallowDebugReleaseSigning=true` is passed.)
 
 ### Step 7 — Run & Build the Flutter Android App
 
@@ -420,11 +427,17 @@ Copy `android/key.properties.example` to gitignored `android/key.properties` and
 # Run on connected Android device/emulator with .env defines loaded
 .\tool\run_with_env.ps1
 
-# Build debug APK
+# Quick offline debug APK (no Firebase/Groq .env setup required)
+flutter build apk --debug --dart-define=USE_FIREBASE=false
+
+# Full debug APK with .env defines
 flutter build apk --debug --dart-define-from-file=.env
 
-# Build release APK
+# Full release APK (requires android/key.properties)
 .\tool\build_apk_with_env.ps1 --release
+
+# Or local release APK using debug signing
+.\tool\build_apk_with_env.ps1 --release -PallowDebugReleaseSigning=true
 ```
 
 ---
@@ -449,16 +462,14 @@ flutter build apk --debug --dart-define-from-file=.env
 # 1. Dart & Flutter static analysis (0 issues expected)
 flutter analyze --no-pub
 
-# 2. Full Flutter unit, widget & regression test suite (256 tests)
+# 2. Full Flutter unit, widget & regression test suite (267 tests)
 flutter test --no-pub -r compact
 
 # 3. Cloud Functions HMAC & geofence unit tests (13 tests)
-Push-Location functions
-node --test geofence_and_hmac.test.js
-Pop-Location
+npm --prefix functions test
 
-# 4. Android debug APK compilation check
-flutter build apk --debug
+# 4. Android debug APK compilation check (standalone offline mode)
+flutter build apk --debug --no-pub --dart-define=USE_FIREBASE=false
 ```
 
 ### Quick Hardware & App Troubleshooting
@@ -470,11 +481,12 @@ flutter build apk --debug
 
 ---
 
-## Known Limitations, Roadmap & Security Policy
+## Final Closure Status, Limitations & Security Policy
 
-- **Single-File Modularization Debt:** `firmware/esp32_smart_cane/sketch/sketch.ino` (~2,820 LOC) and `lib/features/geofence/presentation/geofence_screen.dart` (~2,355 LOC, currently hosting both map UI and Nominatim/Google reverse-geocoding helpers) are candidates for decomposition into isolated C++ modules (`sensors/`, `network/`) and a dedicated `GeocodingRepository` for unit testing without mounting widget trees.
-- **Verification Scope Boundaries:** All `256` Flutter tests and `13` Cloud Functions tests run deterministically in CI against `InMemoryDataStore` and mocked network channels; end-to-end Firebase Auth/FCM multi-device push latency and physical cane field power budgets require on-device staging benchmarks.
-- **Platform Scope & Tooling:** Currently Android-focused (API 24+); iOS and Web runners are unconfigured. CI pins Flutter `3.47.1` to match `pubspec.lock` deterministically before migrating `package:flutter/material.dart` to `material_ui` (`Flutter 3.50+`). Downstream Gradle debug builds emit upstream Flutter Kotlin Gradle Plugin (`KGP`) deprecation warnings for `firebase_auth`, `firebase_core`, and `flutter_tts`.
+- **Project Closure (`v1.5.22+40`):** All core engineering, exhibition examination, audit remediation, documentation synchronization, and automated test milestones are complete. No further active development or feature work is planned.
+- **Architectural Notes (Non-Blocking for Prototype):** `firmware/esp32_smart_cane/sketch/sketch.ino` (~2,820 LOC) and `lib/features/geofence/presentation/geofence_screen.dart` (~2,360 LOC, hosting map UI and Nominatim/Google reverse-geocoding helpers) remain single-file modules as shipped in the final build.
+- **Verification Scope Boundaries:** All `267` Flutter tests and `13` Cloud Functions tests run deterministically in CI against `InMemoryDataStore` and mocked network channels; end-to-end Firebase Auth/FCM multi-device push latency and physical cane power draws require live Firebase + hardware staging credentials.
+- **Platform Scope & Tooling:** Targets Android API 24+ (Flutter `3.47.1`, Dart `^3.12.0`); iOS and Web runners are unconfigured. Downstream Gradle debug builds emit upstream Flutter Kotlin Gradle Plugin (`KGP`) deprecation notices for `firebase_auth`, `firebase_core`, and `flutter_tts`.
 - **Security & Licensing:** Security architecture, threat boundaries, and vulnerability reporting instructions live in [SECURITY.md](SECURITY.md). Licensed under the [MIT License](LICENSE).
 
 ---

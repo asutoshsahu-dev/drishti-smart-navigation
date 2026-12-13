@@ -2,17 +2,17 @@
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-12-07)
+See: `.planning/PROJECT.md` (updated 2026-12-13)
 
 **Core value:** Reliable local hazard alerts on the cane and timely, authenticated guardian alerts without faking live status when offline or stale.
-**Current focus:** Phase 5 — Comprehensive Audit Remediation & Verification
+**Current focus:** Closed — Final Exhibition Release (`v1.5.22+40`)
 
 ## Current Position
 
-Phase: 5 of 5 (Comprehensive Audit Remediation & Verification)
-Plan: 2 of 2 in current phase (05-02 Wave 2 Verification)
-Status: Complete (`v1.5.18+36`)
-Last activity: 2026-12-08 — Completed full audit remediation & expanded regression verification (`flutter analyze`: 0 issues; `flutter test`: 232/232 passed; `functions` `node --test`: 12/12 passed; Android `:app:compileDebugKotlin --offline`: BUILD SUCCESSFUL; `gsd-sdk validate.health`: healthy).
+Phase: 6 of 6 (Final Audit, Exhibition Closure & Reproducible Build Documentation)
+Plan: Complete (`v1.5.22+40`)
+Status: Closed / Formally Examined at Exhibition (`v1.5.22+40`)
+Last activity: 2026-12-13 — Completed final deep UI, accessibility, contrast, error-handling, and security audit (`v1.5.22+40`), exhibition examination, and reproducible `README.md` / `.planning/` closure docs (`flutter analyze`: 0 issues; `flutter test`: 267/267 passed; `npm --prefix functions test`: 13/13 passed).
 
 Progress: [██████████] 100%
 
@@ -33,27 +33,27 @@ Progress: [██████████] 100%
 
 ### Decisions
 
-- Maintain `1.5.18+36` synchronization across `pubspec.yaml`, `lib/core/constants/app_version.dart`, and `CHANGELOG.md`.
+- Maintain `1.5.22+40` synchronization across `pubspec.yaml`, `lib/core/constants/app_version.dart`, `CHANGELOG.md`, `SECURITY.md`, and `README.md`.
 - Support both Blaze HMAC Cloud Functions (`ingestTelemetry`/`ackCommand`) and Spark-plan Firebase Auth JWT Firestore REST (`deviceAuthUid` + `/authRequests`).
 - Keep `enableArCoreDepth = false` by default and preserve dual map support (`flutter_map` + `google_maps_flutter`).
 
 ### Pending Todos
 
-- Provision `android/key.properties` release keystore when preparing signed release artifacts, populate runtime `.env` / `secrets.h` per target device, and deploy updated `firestore.rules`, `firestore.indexes.json`, and `functions/` via Firebase CLI.
+- *(Project closed cleanly on `2026-12-13`; new deployers only populate `.env`, `secrets.h`, and optional `android/key.properties` per `README.md`.)*
 
 ### Blockers/Concerns
 
-- Root workspace is not a git repository; keep `.env` and `firmware/esp32_smart_cane/sketch/secrets.h` excluded from manual archives/bundles.
+- Keep gitignored `.env`, `android/key.properties`, and `firmware/esp32_smart_cane/sketch/secrets.h` excluded from commits or archives.
 
 ## Deferred Items
 
 | Category | Item | Status | Deferred At |
 |----------|------|--------|-------------|
-| Connectivity | BLE nearby cane discovery | Deferred to v2 | Phase 1 |
-| Automation | CI pipeline (`.github/workflows`) | Deferred to v2 | Phase 5 |
+| Connectivity | BLE nearby cane discovery | Out of scope (finalized without BLE) | Phase 1 |
+| Automation | CI pipeline (`.github/workflows/ci.yml`) | Completed & active | Post-Phase 5 |
 
 ## Session Continuity
 
-Last session: 2026-12-08
-Stopped at: Phase 5 complete (`v1.5.18+36`, all static, unit/widget, Cloud Functions, Android Kotlin, and GSD health checks verified).
+Last session: 2026-12-13
+Stopped at: Project officially closed as Final Exhibition Release (`v1.5.22+40`), with `flutter analyze` (0 issues), `flutter test` (267/267 passed), and `npm --prefix functions test` (13/13 passed) verified.
 Resume file: None

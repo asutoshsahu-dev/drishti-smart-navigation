@@ -2,12 +2,12 @@
 
 ## Overview
 
-Drishti delivers an end-to-end assistive mobility and emergency ecosystem across four completed foundation/feature phases (v1.0.0–v1.5.17) and a completed Phase 5 audit remediation and verification milestone (`v1.5.18+36`).
+Drishti delivers an end-to-end assistive mobility and emergency ecosystem across four completed foundation/feature phases (v1.0.0–v1.5.17) and a completed Phase 5–6 audit remediation, exhibition verification, and final closure milestone (**`v1.5.22+40`**).
 
 ## Milestones
 
 - ✅ **v1.0–v1.5 Core System & Feature Delivery** — Phases 1–4 (shipped `v1.5.17+35`)
-- ✅ **v1.5.x Audit Hardening & Verification** — Phase 5 (shipped `v1.5.18+36`)
+- ✅ **v1.5.18+36–v1.5.22+40 Audit Hardening, Exhibition Examination & Final Closure** — Phases 5–6 (closed `2026-12-13`, `v1.5.22+40`)
 
 ## Phases
 
@@ -64,3 +64,4 @@ Plans:
 | 3. Tracking, Safe Zones & SOS | v1.0–v1.5 | 1/1 | Complete | 2026-12-03 |
 | 4. Bilingual Assistive Vision | v1.0–v1.5 | 1/1 | Complete | 2026-12-03 |
 | 5. Audit Remediation & Verification | v1.5.x | 2/2 | Complete | 2026-12-08 |
+| 6. Final Audit, Exhibition Closure & Docs Sync (`v1.5.22+40`) | Final Release | 1/1 | Closed | 2026-12-13 |

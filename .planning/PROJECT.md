@@ -20,8 +20,12 @@ When a visually impaired user faces an obstacle, puddle, boundary exit, or press
 
 ### Active
 
-- [ ] **Audit Hardening & Wave 2 Verification** — Complete Wave 1 security, concurrency, accessibility, native Android, and documentation fixes across all layers and verify via `flutter analyze`, `flutter test`, and Cloud Functions tests.
-- [ ] **Release Signing & Deployment Readiness** — Provision `android/key.properties` keystore, deploy hardened `firestore.rules` / `firestore.indexes.json` / `functions/`, and run end-to-end field testing with physical `DRISHTI_101` hardware.
+- *(None — project examined in exhibition and formally closed at `v1.5.22+40` on `2026-12-13`.)*
+
+### Completed Closure Items
+
+- ✓ **Audit Hardening & Final Verification (`v1.5.18+36`–`v1.5.22+40`)** — Completed Wave 1 security/concurrency/accessibility/native remediation plus final UI, contrast, scaling (`320dp 1.50x`), and TalkBack semantics audit fixes verified with `flutter analyze` (`0` issues), `flutter test` (`267` passed), and Cloud Functions `node --test` (`13` passed).
+- ✓ **Exhibition Examination & Final Build Closure (`v1.5.22+40`)** — Hardware prototype (`DRISHTI_101` firmware `1.5.0-hardened`), Firebase backend rules/functions, and Android Guardian app (`v1.5.22+40`) formally examined in exhibition and archived with full reproducible build documentation in `README.md`.
 
 ### Out of Scope
 
@@ -32,9 +36,9 @@ When a visually impaired user faces an obstacle, puddle, boundary exit, or press
 
 ## Context
 
-- Brownfield codebase mapped under `.planning/codebase/` (7 documents updated 2026-12-06) and audited across 6 domain slices on 2026-12-06–2026-12-07.
-- App version synchronized at `1.5.17+35` across `pubspec.yaml`, `lib/core/constants/app_version.dart`, and `CHANGELOG.md` per `.agents/rules/versioning.md`.
-- Workspace root is not a git repository; `.env` and `firmware/esp32_smart_cane/sketch/secrets.h` hold local environment credentials and must stay excluded from archives/builds.
+- Codebase mapped under `.planning/codebase/` (7 documents updated 2026-12-06), hardened across Wave 1/Wave 2 and final audit (`2026-12-13`).
+- App version synchronized at **`1.5.22+40`** (`v1.5.22 (40)`) across `pubspec.yaml`, `lib/core/constants/app_version.dart`, `CHANGELOG.md`, `SECURITY.md`, and `README.md` per `.agents/rules/versioning.md`.
+- `.env`, `android/key.properties`, and `firmware/esp32_smart_cane/sketch/secrets.h` hold local environment credentials and remain gitignored for reproducible public builds.
 
 ## Constraints
 
@@ -60,4 +64,4 @@ This document evolves after each milestone or phase transition:
 2. Move completed `Active` items to `Validated` with version tags and record architectural decisions.
 
 ---
-*Last updated: 2026-12-07 after Wave 1 comprehensive audit remediation*
+*Last updated: 2026-12-13 upon exhibition examination & final project closure (`v1.5.22+40`)*
