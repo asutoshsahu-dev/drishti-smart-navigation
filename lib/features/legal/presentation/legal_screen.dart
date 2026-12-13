@@ -96,14 +96,20 @@ class _LegalScreenState extends State<LegalScreen>
                         },
                       ),
                     ),
-                    Text(
-                      'Legal & Privacy',
-                      style: TextStyle(
-                        fontFamily: 'Roboto',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? AppColors.slate50 : AppColors.slate900,
-                        letterSpacing: -0.2,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 52),
+                      child: Text(
+                        'Legal & Privacy',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Roboto',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? AppColors.slate50 : AppColors.slate900,
+                          letterSpacing: -0.2,
+                        ),
                       ),
                     ),
                   ],

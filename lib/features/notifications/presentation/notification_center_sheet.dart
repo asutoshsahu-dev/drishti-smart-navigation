@@ -82,26 +82,29 @@ class _NotificationCenterSheetState
               // 2. Top Header with Unread Count & Mark All Read
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryFor(isDark).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.notifications_active_rounded,
-                        color: AppColors.primaryFor(isDark),
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryFor(isDark)
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.notifications_active_rounded,
+                            color: AppColors.primaryFor(isDark),
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'Safety Alerts',
@@ -110,64 +113,75 @@ class _NotificationCenterSheetState
                                         : AppTypography.sectionHeadingLight)
                                     .copyWith(fontSize: 17),
                               ),
-                              if (unreadCount > 0) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.danger500,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    '$unreadCount NEW',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.4,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              const SizedBox(height: 1),
+                              Text(
+                                'Centralized Guardian Emergency & Device Feeds',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: (isDark
+                                        ? AppTypography.bodySmallDark
+                                        : AppTypography.bodySmallLight)
+                                    .copyWith(fontSize: 11),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 1),
-                          Text(
-                            'Centralized Guardian Emergency & Device Feeds',
-                            style: (isDark
-                                    ? AppTypography.bodySmallDark
-                                    : AppTypography.bodySmallLight)
-                                .copyWith(fontSize: 11),
+                        ),
+                      ],
+                    ),
+                    if (unreadCount > 0) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.danger500,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '$unreadCount NEW',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(safetyNotificationsProvider.notifier)
+                                  .markAllAsRead();
+                            },
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              minimumSize: const Size(48, 48),
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                            ),
+                            child: Text(
+                              'Mark Read',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primaryFor(isDark),
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    if (unreadCount > 0)
-                      TextButton(
-                        onPressed: () {
-                          HapticFeedback.selectionClick();
-                          ref.read(safetyNotificationsProvider.notifier).markAllAsRead();
-                        },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          minimumSize: const Size(48, 48),
-                          tapTargetSize: MaterialTapTargetSize.padded,
-                        ),
-                        child: Text(
-                          'Mark Read',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primaryFor(isDark),
-                          ),
-                        ),
-                      ),
+                    ],
                   ],
                 ),
               ),
@@ -194,58 +208,67 @@ class _NotificationCenterSheetState
               Expanded(
                 child: filtered.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.verified_user_rounded,
-                              size: 48,
-                              color: isDark
-                                  ? AppColors.cardBorderDark
-                                  : AppColors.slate300,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              _selectedFilterIndex == 0
-                                  ? 'No Safety Alerts at This Time'
-                                  : 'No Matching Alerts in This Filter',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 16,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.verified_user_rounded,
+                                size: 48,
                                 color: isDark
-                                    ? AppColors.slate400
-                                    : AppColors.slate500,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _selectedFilterIndex == 0
-                                  ? 'Cane telemetry and safe route are normal'
-                                  : 'Try switching back to view all safety alerts',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark
-                                    ? AppColors.slate500
+                                    ? AppColors.textTertiaryDark
                                     : AppColors.slate400,
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                            OutlinedButton(
-                              onPressed: () {
-                                HapticFeedback.selectionClick();
-                                if (_selectedFilterIndex != 0) {
-                                  setState(() => _selectedFilterIndex = 0);
-                                } else {
-                                  Navigator.of(context).pop();
-                                }
-                              },
-                              child: Text(
-                                _selectedFilterIndex != 0
-                                    ? 'Show All Alerts'
-                                    : 'Back to Dashboard',
+                              const SizedBox(height: 12),
+                              Text(
+                                _selectedFilterIndex == 0
+                                    ? 'No Safety Alerts at This Time'
+                                    : 'No Matching Alerts in This Filter',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? AppColors.textPrimaryDark
+                                      : AppColors.textPrimaryLight,
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 4),
+                              Text(
+                                _selectedFilterIndex == 0
+                                    ? 'Cane telemetry and safe route are normal'
+                                    : 'Try switching back to view all safety alerts',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? AppColors.textSecondaryDark
+                                      : AppColors.textSecondaryLight,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              OutlinedButton(
+                                onPressed: () {
+                                  HapticFeedback.selectionClick();
+                                  if (_selectedFilterIndex != 0) {
+                                    setState(() => _selectedFilterIndex = 0);
+                                  } else {
+                                    Navigator.of(context).pop();
+                                  }
+                                },
+                                child: Text(
+                                  _selectedFilterIndex != 0
+                                      ? 'Show All Alerts'
+                                      : 'Back to Dashboard',
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       )
                     : ListView.separated(
@@ -266,44 +289,50 @@ class _NotificationCenterSheetState
 
   Widget _buildFilterChip(String label, int index, bool isDark) {
     final isSelected = _selectedFilterIndex == index;
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() => _selectedFilterIndex = index);
-      },
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? AppColors.primaryFor(isDark)
-                  : (isDark
-                      ? AppColors.surfaceDark
-                      : AppColors.slate100),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$label alerts filter',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _selectedFilterIndex = index);
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
                 color: isSelected
                     ? AppColors.primaryFor(isDark)
                     : (isDark
-                        ? AppColors.cardBorderDark
-                        : AppColors.cardBorderLight),
-                width: 1.0,
+                        ? AppColors.surfaceDark
+                        : AppColors.slate100),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isSelected
+                      ? AppColors.primaryFor(isDark)
+                      : (isDark
+                          ? AppColors.cardBorderDark
+                          : AppColors.cardBorderLight),
+                  width: 1.0,
+                ),
               ),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected
-                    ? AppColors.onPrimaryFor(isDark)
-                    : (isDark
-                        ? AppColors.slate400
-                        : AppColors.slate500),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected
+                      ? AppColors.onPrimaryFor(isDark)
+                      : (isDark
+                          ? AppColors.textSecondaryDark
+                          : AppColors.textSecondaryLight),
+                ),
               ),
             ),
           ),

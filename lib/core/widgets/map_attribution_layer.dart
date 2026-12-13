@@ -20,15 +20,24 @@ class MapAttributionLayer extends StatelessWidget {
     return SafeArea(
       child: fmap.ExpandableAttributionLayer(
         alignment: alignment,
-        expandedBuilder: (ctx) => MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: () => launchUrl(url, mode: LaunchMode.externalApplication),
-            child: Text(
-              '\u00A9 $text',
-              style: TextStyle(
-                decoration: TextDecoration.underline,
-                decorationColor: DefaultTextStyle.of(ctx).style.color,
+        expandedBuilder: (ctx) => Semantics(
+          link: true,
+          label: 'Map data attribution: $text',
+          excludeSemantics: true,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () async {
+                try {
+                  await launchUrl(url, mode: LaunchMode.externalApplication);
+                } catch (_) {}
+              },
+              child: Text(
+                '\u00A9 $text',
+                style: TextStyle(
+                  decoration: TextDecoration.underline,
+                  decorationColor: DefaultTextStyle.of(ctx).style.color,
+                ),
               ),
             ),
           ),

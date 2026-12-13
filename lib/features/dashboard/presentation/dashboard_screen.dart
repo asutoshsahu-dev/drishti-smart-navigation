@@ -838,9 +838,15 @@ class _DashboardNotificationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: 'Safety Notification Center',
-      onPressed: onPressed,
+    return Semantics(
+      button: true,
+      label: unreadCount > 0
+          ? 'Safety Notification Center, $unreadCount unread alerts'
+          : 'Safety Notification Center, no unread alerts',
+      excludeSemantics: true,
+      child: IconButton(
+        tooltip: 'Safety Notification Center',
+        onPressed: onPressed,
       icon: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -908,6 +914,7 @@ class _DashboardNotificationButton extends StatelessWidget {
             ),
         ],
       ),
+    ),
     );
   }
 }
@@ -951,7 +958,8 @@ class _GuardianBottomNavBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
           child: Container(
-            height: 68,
+            constraints: const BoxConstraints(minHeight: 68),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             decoration: BoxDecoration(
               color: barBgColor,
               borderRadius: BorderRadius.circular(32),
@@ -1022,6 +1030,7 @@ class _CenterVisionNavAction extends StatelessWidget {
       child: Semantics(
         button: true,
         label: 'Open Vision Assistant',
+        excludeSemantics: true,
         child: Tooltip(
           message: 'Vision Assistant',
           child: InkWell(
@@ -1115,6 +1124,7 @@ class _GuardianNavBarItem extends StatelessWidget {
         button: true,
         selected: isSelected,
         label: label,
+        excludeSemantics: true,
         child: InkWell(
           splashColor: Colors.transparent,
           highlightColor: Colors.transparent,
@@ -1320,7 +1330,8 @@ class _DashboardQuickTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DashboardTileFrame(
+    return MergeSemantics(
+      child: _DashboardTileFrame(
       icon: icon,
       iconColor: iconColor,
       title: title,
@@ -1341,6 +1352,7 @@ class _DashboardQuickTile extends StatelessWidget {
             ? AppColors.textTertiaryDark
             : AppColors.textTertiaryLight,
       ),
+    ),
     );
   }
 }
@@ -1372,7 +1384,8 @@ class _DashboardToggleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DashboardTileFrame(
+    return MergeSemantics(
+      child: _DashboardTileFrame(
       icon: icon,
       iconColor: iconColor,
       title: title,
@@ -1430,6 +1443,7 @@ class _DashboardToggleTile extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -1524,44 +1538,53 @@ class _CaneAudioAndRangeCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: isSaving ? null : onToggleSound,
-                    borderRadius: BorderRadius.circular(12),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: caneSoundEnabled
-                              ? primary.withValues(alpha: isDark ? 0.18 : 0.10)
-                              : (isDark
-                                  ? AppColors.warningSurfaceDark
-                                  : AppColors.warningLight),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: (caneSoundEnabled
-                                    ? primary
-                                    : (isDark
-                                        ? AppColors.warning400
-                                        : AppColors.warningBorder))
-                                .withValues(alpha: 0.45),
+                Semantics(
+                  button: true,
+                  toggled: caneSoundEnabled,
+                  enabled: !isSaving,
+                  label: caneSoundEnabled
+                      ? 'Smart Cane buzzer on, tap to mute'
+                      : 'Smart Cane buzzer muted, tap to turn on',
+                  excludeSemantics: true,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: isSaving ? null : onToggleSound,
+                      borderRadius: BorderRadius.circular(12),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
                           ),
-                        ),
-                        child: Text(
-                          caneSoundEnabled ? 'Buzzer ON' : 'Buzzer Muted',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                          decoration: BoxDecoration(
                             color: caneSoundEnabled
-                                ? primary
+                                ? primary.withValues(alpha: isDark ? 0.18 : 0.10)
                                 : (isDark
-                                    ? AppColors.warning400
-                                    : AppColors.warning700),
+                                    ? AppColors.warningSurfaceDark
+                                    : AppColors.warningLight),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: (caneSoundEnabled
+                                      ? primary
+                                      : (isDark
+                                          ? AppColors.warning400
+                                          : AppColors.warningBorder))
+                                  .withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Text(
+                            caneSoundEnabled ? 'Buzzer ON' : 'Buzzer Muted',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: caneSoundEnabled
+                                  ? primary
+                                  : (isDark
+                                      ? AppColors.warning400
+                                      : AppColors.warning700),
+                            ),
                           ),
                         ),
                       ),

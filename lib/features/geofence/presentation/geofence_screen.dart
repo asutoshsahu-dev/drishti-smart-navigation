@@ -1773,6 +1773,7 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                                     ),
                                   ),
                                   IconButton(
+                                    tooltip: 'Dismiss search notice',
                                     icon: const Icon(Icons.close, size: 18),
                                     onPressed: () {
                                       setState(() => _hasSearched = false);
@@ -1981,49 +1982,57 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                               spacing: 8,
                               runSpacing: 6,
                               children: [
-                                InkWell(
-                                  onTap: () => setState(
-                                    () => _isPanelCollapsed = !_isPanelCollapsed,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      minHeight: 48,
+                                Semantics(
+                                  button: true,
+                                  expanded: !_isPanelCollapsed,
+                                  label: _isPanelCollapsed
+                                      ? 'Expand Geofencing Setup'
+                                      : 'Collapse Geofencing Setup',
+                                  excludeSemantics: true,
+                                  child: InkWell(
+                                    onTap: () => setState(
+                                      () => _isPanelCollapsed = !_isPanelCollapsed,
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.shield_outlined,
-                                          color: AppColors.primaryFor(isDark),
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          child: Text(
-                                            'Geofencing Setup',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w800,
-                                              color: isDark
-                                                  ? Colors.white
-                                                  : AppColors.slate900,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.shield_outlined,
+                                            color: AppColors.primaryFor(isDark),
+                                            size: 18,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: Text(
+                                              'Geofencing Setup',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w800,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : AppColors.slate900,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Icon(
-                                          _isPanelCollapsed
-                                              ? Icons.keyboard_arrow_up
-                                              : Icons.keyboard_arrow_down,
-                                          size: 20,
-                                          color: isDark
-                                              ? AppColors.textSecondaryDark
-                                              : AppColors.slate500,
-                                        ),
-                                      ],
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            _isPanelCollapsed
+                                                ? Icons.keyboard_arrow_up
+                                                : Icons.keyboard_arrow_down,
+                                            size: 20,
+                                            color: isDark
+                                                ? AppColors.textSecondaryDark
+                                                : AppColors.slate500,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -2132,17 +2141,21 @@ class _GeofenceScreenState extends ConsumerState<GeofenceScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 10),
-                                Switch(
-                                  value: _enabled,
-                                  onChanged: canManageZone
-                                      ? (val) {
-                                          HapticFeedback.selectionClick();
-                                          setState(() {
-                                            _hasUserEdited = true;
-                                            _enabled = val;
-                                          });
-                                        }
-                                      : null,
+                                Semantics(
+                                  label: 'Enable Safe Zone alerts',
+                                  toggled: _enabled,
+                                  child: Switch(
+                                    value: _enabled,
+                                    onChanged: canManageZone
+                                        ? (val) {
+                                            HapticFeedback.selectionClick();
+                                            setState(() {
+                                              _hasUserEdited = true;
+                                              _enabled = val;
+                                            });
+                                          }
+                                        : null,
+                                  ),
                                 ),
                               ],
                             ),

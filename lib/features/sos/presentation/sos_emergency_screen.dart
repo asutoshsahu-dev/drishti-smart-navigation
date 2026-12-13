@@ -613,9 +613,13 @@ class _SosEmergencyScreenState extends ConsumerState<SosEmergencyScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final msg = e.toString().replaceFirst(
+              RegExp(r'^(Bad state|StateError|Exception):\s*'),
+              '',
+            );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to update SOS status: $e'),
+            content: Text('Failed to update SOS status: $msg'),
             backgroundColor: AppColors.danger,
             duration: const Duration(seconds: 4),
           ),

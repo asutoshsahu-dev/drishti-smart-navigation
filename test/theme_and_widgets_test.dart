@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_navigation/app/theme/app_colors.dart';
 import 'package:smart_navigation/app/theme/app_theme.dart';
@@ -12,6 +13,10 @@ import 'package:smart_navigation/core/widgets/loading_skeleton.dart';
 import 'package:smart_navigation/core/widgets/neumorphic_card.dart';
 import 'package:smart_navigation/core/widgets/status_badge.dart';
 import 'package:smart_navigation/core/widgets/team_technocrat_badge.dart';
+import 'package:smart_navigation/features/legal/presentation/legal_screen.dart';
+import 'package:smart_navigation/features/notifications/notification_providers.dart';
+import 'package:smart_navigation/features/notifications/presentation/notification_center_sheet.dart';
+import 'package:smart_navigation/shared/models/safety_notification.dart';
 
 void main() {
   group('Phase 2 - Neumorphic Design System & Widgets', () {
@@ -266,5 +271,91 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     });
+
+    testWidgets(
+      'NotificationCenterSheet empty state and LegalScreen render cleanly at 320x568 1.50x',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+          await tester.pumpWidget(
+            ProviderScope(
+              key: ValueKey('empty_${theme.brightness}'),
+              overrides: [
+                safetyNotificationsProvider.overrideWith(
+                  () => SafetyNotificationsNotifier(const []),
+                ),
+              ],
+              child: MaterialApp(
+                theme: theme,
+                home: MediaQuery(
+                  data: const MediaQueryData(
+                    size: Size(320, 568),
+                    textScaler: TextScaler.linear(1.5),
+                  ),
+                  child: const Scaffold(body: NotificationCenterSheet()),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('No Safety Alerts at This Time'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(320, 568),
+                  textScaler: TextScaler.linear(1.5),
+                ),
+                child: const LegalScreen(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Legal & Privacy'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+
+          await tester.pumpWidget(
+            ProviderScope(
+              key: ValueKey('populated_${theme.brightness}'),
+              overrides: [
+                safetyNotificationsProvider.overrideWith(
+                  () => SafetyNotificationsNotifier([
+                    SafetyNotification(
+                      id: 'sos_1',
+                      title: 'ACTIVE SOS DISTRESS ALERT',
+                      message: 'Distress signal active from DRISHTI_101.',
+                      type: NotificationType.sos,
+                      severity: NotificationSeverity.critical,
+                      timestamp: DateTime.now(),
+                      routeAction: '/sos',
+                      routeActionLabel: 'Open SOS Hub',
+                    ),
+                  ]),
+                ),
+              ],
+              child: MaterialApp(
+                theme: theme,
+                home: MediaQuery(
+                  data: const MediaQueryData(
+                    size: Size(320, 568),
+                    textScaler: TextScaler.linear(1.5),
+                  ),
+                  child: const Scaffold(body: NotificationCenterSheet()),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('1 NEW'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
   });
 }

@@ -639,38 +639,44 @@ class _PairDeviceScreenState extends ConsumerState<PairDeviceScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: _isConnecting ? null : _showEditCaneIdDialog,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            '$targetId • Enter 4-Digit Code',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: isDark
-                                  ? AppColors.slate400
-                                  : AppColors.slate600,
+              Semantics(
+                button: true,
+                enabled: !_isConnecting,
+                label: 'Change Smart Cane ID, currently $targetId',
+                excludeSemantics: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: _isConnecting ? null : _showEditCaneIdDialog,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '$targetId • Enter 4-Digit Code',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: isDark
+                                    ? AppColors.slate400
+                                    : AppColors.slate600,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 5),
-                        Icon(
-                          Icons.edit_outlined,
-                          size: 14,
-                          color: AppColors.primaryFor(isDark),
-                        ),
-                      ],
+                          const SizedBox(width: 5),
+                          Icon(
+                            Icons.edit_outlined,
+                            size: 14,
+                            color: AppColors.primaryFor(isDark),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -730,33 +736,45 @@ class _PairDeviceScreenState extends ConsumerState<PairDeviceScreen> {
                           fontWeight: FontWeight.w600,
                           color: isDark ? Colors.white : AppColors.slate800,
                         ),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    InkWell(
-                      onTap: _isRefreshing
-                          ? null
-                          : () => _refreshDeviceStatus(targetId),
-                      borderRadius: BorderRadius.circular(8),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                        child: Center(
-                          child: _isRefreshing
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : Icon(
-                                  Icons.refresh_rounded,
-                                  size: 18,
-                                  color: isDark
-                                      ? AppColors.slate300
-                                      : AppColors.slate600,
-                                ),
+                    Semantics(
+                      button: true,
+                      enabled: !_isRefreshing,
+                      label: 'Refresh Smart Cane status',
+                      excludeSemantics: true,
+                      child: Tooltip(
+                        message: 'Refresh Smart Cane status',
+                        child: InkWell(
+                          onTap: _isRefreshing
+                              ? null
+                              : () => _refreshDeviceStatus(targetId),
+                          borderRadius: BorderRadius.circular(8),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            child: Center(
+                              child: _isRefreshing
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.refresh_rounded,
+                                      size: 18,
+                                      color: isDark
+                                          ? AppColors.slate300
+                                          : AppColors.slate600,
+                                    ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -896,14 +914,42 @@ class _PairDeviceScreenState extends ConsumerState<PairDeviceScreen> {
                             ? null
                             : () async {
                                 HapticFeedback.mediumImpact();
-                                await ref
-                                    .read(authControllerProvider.notifier)
-                                    .approveDeviceAuthRequest(
-                                      deviceId: targetId,
-                                      request: pendingAuthRequests.first,
+                                try {
+                                  await ref
+                                      .read(authControllerProvider.notifier)
+                                      .approveDeviceAuthRequest(
+                                        deviceId: targetId,
+                                        request: pendingAuthRequests.first,
+                                      );
+                                  if (!mounted) return;
+                                  await _refreshDeviceStatus(targetId);
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Hardware link request approved.',
+                                        ),
+                                      ),
                                     );
-                                if (!mounted) return;
-                                await _refreshDeviceStatus(targetId);
+                                  }
+                                } catch (e) {
+                                  if (mounted) {
+                                    final msg = e.toString().replaceFirst(
+                                          RegExp(
+                                            r'^(Bad state|StateError|Exception):\s*',
+                                          ),
+                                          '',
+                                        );
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Could not approve link request: $msg',
+                                        ),
+                                        backgroundColor: AppColors.danger,
+                                      ),
+                                    );
+                                  }
+                                }
                               },
                         child: const Text(
                           'Approve',

@@ -1367,5 +1367,66 @@ void main() {
         expect(find.text('Guardian Sign In'), findsNothing);
       },
     );
+
+    testWidgets(
+      'Forgot password sheet surfaces AuthController error instead of false success',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await AuthStorageService.initialize();
+        final store = InMemoryDataStore()..reset();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authRepositoryProvider.overrideWithValue(store),
+              authControllerProvider.overrideWith(
+                () => _StubFailingResetAuthController(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const LoginScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final forgotFinder = find.text('Forgot Password?');
+        await tester.ensureVisible(forgotFinder);
+        await tester.tap(forgotFinder);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Guardian Email Address'),
+          'guardian@example.com',
+        );
+        final sendFinder = find.text('Send Password Reset Email');
+        await tester.ensureVisible(sendFinder);
+        await tester.tap(sendFinder);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text('Network temporarily unavailable. Try again.'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('a password reset link has been sent'),
+          findsNothing,
+        );
+      },
+    );
   });
+}
+
+class _StubFailingResetAuthController extends AuthController {
+  @override
+  Future<bool> sendPasswordResetEmail(String email) async {
+    state = state.copyWith(
+      errorMessage: 'Network temporarily unavailable. Try again.',
+    );
+    return false;
+  }
 }

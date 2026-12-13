@@ -45,8 +45,8 @@ class QuickActionsGrid extends StatelessWidget {
     ];
 
     final textScale =
-        MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.35);
-    final cardHeight = (120.0 * textScale).clamp(120.0, 160.0);
+        MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.50);
+    final cardHeight = (120.0 * textScale).clamp(120.0, 184.0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,7 +101,7 @@ class QuickActionsGrid extends StatelessWidget {
                               ? AppTypography.cardHeadingDark
                               : AppTypography.cardHeadingLight)
                           .copyWith(fontSize: 15),
-                      maxLines: 1,
+                      maxLines: textScale > 1.2 ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),

@@ -1081,14 +1081,25 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
     });
 
     try {
-      await ref.read(authControllerProvider.notifier).sendPasswordResetEmail(email);
+      final sent = await ref
+          .read(authControllerProvider.notifier)
+          .sendPasswordResetEmail(email);
       if (!mounted) return;
-      setState(() {
-        _isSending = false;
-        _isError = false;
-        _statusMessage =
-            'If a guardian account exists for $email, a password reset link has been sent.';
-      });
+      if (sent) {
+        setState(() {
+          _isSending = false;
+          _isError = false;
+          _statusMessage =
+              'If a guardian account exists for $email, a password reset link has been sent.';
+        });
+      } else {
+        final err = ref.read(authControllerProvider).errorMessage;
+        setState(() {
+          _isSending = false;
+          _isError = true;
+          _statusMessage = err ?? 'Could not send password reset email. Please try again.';
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {

@@ -33,8 +33,10 @@ class SecondSenseCard extends ConsumerWidget {
         hasAccess && (deviceAsync?.asData?.value.isOnline ?? false);
 
     return Semantics(
+      button: true,
       label:
           'Vision Assistant status. Obstacle AI and phone voice guidance ready. Tap to open camera mode.',
+      excludeSemantics: true,
       child: Container(
         decoration: BoxDecoration(
           color: cardBg,

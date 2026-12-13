@@ -140,3 +140,6 @@ All notable updates to the **Drishti (`smart_navigation`)** Guardian App follow 
 
 ## [1.5.21+39] - 2026-12-09
 - Harden Firestore list/guardian rules, fix MapTelemetryOverlay chip wrapping and AppErrorState 320dp layout overflow, resolve PairDeviceScreen ID dialog validation and dispose race, fix dark-mode error contrast and >=48dp touch targets, prevent unauthorized missing-phone edit redirects, bound offline FCM token cleanup timeout, and reset active device ID on sign-out.
+
+## [1.5.22+40] - 2026-12-13
+- Deep audit fixes: fix ForgotPasswordSheet silent failure masking, add error handling to PairDeviceScreen hardware link approval, improve WCAG AA contrast and empty-state scrolling in NotificationCenterSheet, expand compact 1.50x scaling in QuickActionsGrid/UrgentSosBanner/LegalScreen/SosHistoryScreen/MapTelemetryOverlay/LiveMapScreen, sanitize SOS SnackBar error messages, and complete TalkBack semantics and tooltips across Dashboard, PairDevice, Geofence, Guardians, CaregiverProfile, Notifications, and MapAttributionLayer.

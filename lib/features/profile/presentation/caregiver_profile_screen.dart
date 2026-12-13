@@ -320,70 +320,72 @@ class _CaregiverProfileScreenState
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 8),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryFor(isDark)
-                                    .withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(
-                                currentTheme == ThemeMode.dark
-                                    ? Icons.dark_mode_rounded
-                                    : Icons.light_mode_rounded,
-                                color: AppColors.primaryFor(isDark),
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                'Dark Theme',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? Colors.white
-                                      : AppColors.slate900,
+                      MergeSemantics(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryFor(isDark)
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Icon(
+                                  currentTheme == ThemeMode.dark
+                                      ? Icons.dark_mode_rounded
+                                      : Icons.light_mode_rounded,
+                                  color: AppColors.primaryFor(isDark),
+                                  size: 18,
                                 ),
                               ),
-                            ),
-                            Switch.adaptive(
-                              value: currentTheme == ThemeMode.dark,
-                              trackColor:
-                                  WidgetStateProperty.resolveWith((states) {
-                                if (states.contains(WidgetState.selected)) {
-                                  return AppColors.primaryFor(isDark);
-                                }
-                                return isDark
-                                    ? AppColors.surfaceInsetDark
-                                    : AppColors.slate300;
-                              }),
-                              thumbColor:
-                                  WidgetStateProperty.resolveWith((states) {
-                                if (states.contains(WidgetState.selected)) {
-                                  return Colors.white;
-                                }
-                                return isDark
-                                    ? AppColors.slate300
-                                    : AppColors.surfaceLight;
-                              }),
-                              onChanged: (val) {
-                                HapticFeedback.selectionClick();
-                                ref
-                                    .read(themeModeProvider.notifier)
-                                    .setThemeMode(
-                                      val ? ThemeMode.dark : ThemeMode.light,
-                                    );
-                              },
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Dark Theme',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? Colors.white
+                                        : AppColors.slate900,
+                                  ),
+                                ),
+                              ),
+                              Switch.adaptive(
+                                value: currentTheme == ThemeMode.dark,
+                                trackColor:
+                                    WidgetStateProperty.resolveWith((states) {
+                                  if (states.contains(WidgetState.selected)) {
+                                    return AppColors.primaryFor(isDark);
+                                  }
+                                  return isDark
+                                      ? AppColors.surfaceInsetDark
+                                      : AppColors.slate300;
+                                }),
+                                thumbColor:
+                                    WidgetStateProperty.resolveWith((states) {
+                                  if (states.contains(WidgetState.selected)) {
+                                    return Colors.white;
+                                  }
+                                  return isDark
+                                      ? AppColors.slate300
+                                      : AppColors.surfaceLight;
+                                }),
+                                onChanged: (val) {
+                                  HapticFeedback.selectionClick();
+                                  ref
+                                      .read(themeModeProvider.notifier)
+                                      .setThemeMode(
+                                        val ? ThemeMode.dark : ThemeMode.light,
+                                      );
+                                },
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       _buildRowDivider(isDark),
@@ -423,59 +425,68 @@ class _CaregiverProfileScreenState
                               onTap: _confirmSignOut,
                             ),
                             _buildRowDivider(isDark),
-                            InkWell(
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                setState(() {
-                                  _isDangerZoneExpanded =
-                                      !_isDangerZoneExpanded;
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(12),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 13),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 32,
-                                      height: 32,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.slate500
-                                            .withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Icon(
-                                        Icons.admin_panel_settings_outlined,
-                                        color: isDark
-                                            ? AppColors.slate300
-                                            : AppColors.slate600,
-                                        size: 18,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        'Advanced & Danger Zone',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark
-                                              ? AppColors.slate200
-                                              : AppColors.slate800,
+                            Semantics(
+                              button: true,
+                              expanded: _isDangerZoneExpanded,
+                              label: 'Advanced and Danger Zone',
+                              excludeSemantics: true,
+                              child: InkWell(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() {
+                                    _isDangerZoneExpanded =
+                                        !_isDangerZoneExpanded;
+                                  });
+                                },
+                                borderRadius: BorderRadius.circular(12),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(minHeight: 48),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 13),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 32,
+                                          height: 32,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.slate500
+                                                .withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Icon(
+                                            Icons.admin_panel_settings_outlined,
+                                            color: isDark
+                                                ? AppColors.slate300
+                                                : AppColors.slate600,
+                                            size: 18,
+                                          ),
                                         ),
-                                      ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            'Advanced & Danger Zone',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: isDark
+                                                  ? AppColors.slate200
+                                                  : AppColors.slate800,
+                                            ),
+                                          ),
+                                        ),
+                                        Icon(
+                                          _isDangerZoneExpanded
+                                              ? Icons.keyboard_arrow_up_rounded
+                                              : Icons.keyboard_arrow_down_rounded,
+                                          size: 20,
+                                          color: isDark
+                                              ? AppColors.slate400
+                                              : AppColors.slate500,
+                                        ),
+                                      ],
                                     ),
-                                    Icon(
-                                      _isDangerZoneExpanded
-                                          ? Icons.keyboard_arrow_up_rounded
-                                          : Icons.keyboard_arrow_down_rounded,
-                                      size: 20,
-                                      color: isDark
-                                          ? AppColors.slate400
-                                          : AppColors.slate500,
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -870,6 +881,11 @@ class _DeletePasswordDialogState extends State<_DeletePasswordDialog> {
                 errorText: _inlineError,
                 prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
+                  tooltip: _obscure ? 'Show password' : 'Hide password',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   icon: Icon(
                     _obscure
                         ? Icons.visibility_outlined
@@ -1382,52 +1398,58 @@ class _EditGuardianProfileSheetState
                 },
               ),
               const SizedBox(height: 14),
-              InkWell(
-                onTap: () =>
-                    setState(() => _isPasswordExpanded = !_isPasswordExpanded),
-                borderRadius: BorderRadius.circular(10),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.lock_reset_rounded,
-                        size: 18,
-                        color: AppColors.primaryFor(sheetDark),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            text: 'Change Password',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: sheetDark ? Colors.white : AppColors.slate800,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: ' (Optional)',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w400,
-                                  color: sheetDark
-                                      ? AppColors.slate400
-                                      : AppColors.slate500,
-                                ),
+              Semantics(
+                button: true,
+                expanded: _isPasswordExpanded,
+                label: 'Change Password optional',
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: () =>
+                      setState(() => _isPasswordExpanded = !_isPasswordExpanded),
+                  borderRadius: BorderRadius.circular(10),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.lock_reset_rounded,
+                          size: 18,
+                          color: AppColors.primaryFor(sheetDark),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              text: 'Change Password',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: sheetDark ? Colors.white : AppColors.slate800,
                               ),
-                            ],
+                              children: [
+                                TextSpan(
+                                  text: ' (Optional)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w400,
+                                    color: sheetDark
+                                        ? AppColors.slate400
+                                        : AppColors.slate500,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      Icon(
-                        _isPasswordExpanded
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
-                        size: 18,
-                        color:
-                            sheetDark ? AppColors.slate400 : AppColors.slate600,
-                      ),
-                    ],
+                        Icon(
+                          _isPasswordExpanded
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color:
+                              sheetDark ? AppColors.slate400 : AppColors.slate600,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

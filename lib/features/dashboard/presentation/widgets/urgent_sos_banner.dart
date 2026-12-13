@@ -172,7 +172,9 @@ class UrgentSosBanner extends ConsumerWidget {
           const SizedBox(height: 14),
           LayoutBuilder(
             builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 340;
+              final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+              final isNarrow = constraints.maxWidth < 340 ||
+                  (textScale > 1.2 && constraints.maxWidth < 430);
               final button1 = AppButton(
                 label: 'Respond to Emergency SOS',
                 icon: Icons.shield,

@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `1.5.20+38` | Yes |
+| `1.5.22+40` | Yes |
 | `< 1.5.18` | No |
 
 ## Architecture & Security Boundaries

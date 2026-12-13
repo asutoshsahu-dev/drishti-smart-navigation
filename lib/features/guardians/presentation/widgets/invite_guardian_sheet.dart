@@ -314,6 +314,7 @@ class _InviteGuardianSheetState extends ConsumerState<InviteGuardianSheet> {
                           ),
                           suffixIcon: _codeController.text.isNotEmpty
                               ? IconButton(
+                                  tooltip: 'Clear code',
                                   icon: const Icon(Icons.close_rounded,
                                       size: 18),
                                   onPressed: () {

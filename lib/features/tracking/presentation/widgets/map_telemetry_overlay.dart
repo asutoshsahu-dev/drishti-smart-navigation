@@ -128,6 +128,7 @@ class MapTelemetryOverlay extends ConsumerWidget {
                             ? AppColors.warning200
                             : AppColors.warning700,
                       ),
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -167,6 +168,7 @@ class MapTelemetryOverlay extends ConsumerWidget {
                         color: AppColors.primaryFor(isDark),
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -318,38 +320,44 @@ class MapTelemetryOverlay extends ConsumerWidget {
     required bool isSelected,
     required bool isDark,
   }) {
-    return InkWell(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        ref.read(timeWindowHoursProvider.notifier).setHours(hours);
-        ref.read(showRouteHistoryProvider.notifier).setVisible(true);
-      },
-      borderRadius: BorderRadius.circular(8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: Center(
-          widthFactor: 1.0,
-          heightFactor: 1.0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? AppColors.primaryFor(isDark)
-                  : (isDark
-                      ? AppColors.surfaceRaisedDark
-                      : AppColors.surfaceInsetLight),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: 'Show $label route history',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          ref.read(timeWindowHoursProvider.notifier).setHours(hours);
+          ref.read(showRouteHistoryProvider.notifier).setVisible(true);
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
                 color: isSelected
-                    ? AppColors.onPrimaryFor(isDark)
+                    ? AppColors.primaryFor(isDark)
                     : (isDark
-                        ? AppColors.textPrimaryDark
-                        : AppColors.textPrimaryLight),
+                        ? AppColors.surfaceRaisedDark
+                        : AppColors.surfaceInsetLight),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected
+                      ? AppColors.onPrimaryFor(isDark)
+                      : (isDark
+                          ? AppColors.textPrimaryDark
+                          : AppColors.textPrimaryLight),
+                ),
               ),
             ),
           ),

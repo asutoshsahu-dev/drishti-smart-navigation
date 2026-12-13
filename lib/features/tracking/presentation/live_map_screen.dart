@@ -662,6 +662,8 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
                                               children: [
                                                 Text(
                                                   'LIVE SOS DISTRESS TRACKING',
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
                                                   style: TextStyle(
                                                     color: Colors.white,
                                                     fontSize: 12.5,
@@ -671,6 +673,8 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
                                                 ),
                                                 Text(
                                                   'Emergency distress active • Live GPS locked',
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
                                                   style: TextStyle(
                                                     color: Colors.white,
                                                     fontSize: 10.5,

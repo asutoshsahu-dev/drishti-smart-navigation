@@ -95,13 +95,18 @@ class SosHistoryScreen extends ConsumerWidget {
           child: historyAsync.when(
         data: (events) {
           if (events.isEmpty) {
-            return EmptyState(
-              icon: Icons.history_toggle_off,
-              title: 'No Emergency History',
-              message:
-                  'No distress alerts have been recorded for this Drishti Smart Cane.',
-              actionLabel: 'Back to Dashboard',
-              onAction: () => popOrGoDashboard(context),
+            return Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: EmptyState(
+                  icon: Icons.history_toggle_off,
+                  title: 'No Emergency History',
+                  message:
+                      'No distress alerts have been recorded for this Drishti Smart Cane.',
+                  actionLabel: 'Back to Dashboard',
+                  onAction: () => popOrGoDashboard(context),
+                ),
+              ),
             );
           }
           return ListView.separated(
@@ -319,9 +324,13 @@ class SosHistoryScreen extends ConsumerWidget {
         }
       } catch (e) {
         if (context.mounted) {
+          final msg = e.toString().replaceFirst(
+                RegExp(r'^(Bad state|StateError|Exception):\s*'),
+                '',
+              );
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Failed to clear history: $e'),
+              content: Text('Failed to clear history: $msg'),
               backgroundColor: AppColors.danger,
             ),
           );
