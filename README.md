@@ -494,3 +494,7 @@ flutter build apk --debug --no-pub --dart-define=USE_FIREBASE=false
 ## Disclaimer
 
 Drishti Smart Navigation Cane (`DRISHTI_101`) is an assistive mobility prototype and does **not** replace a traditional white cane, certified orientation-and-mobility training, medical advice, or official emergency services.
+
+
+##  Thanks All Of you for reviewing
+~Team Technocrat
