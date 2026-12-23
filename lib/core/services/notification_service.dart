@@ -80,7 +80,7 @@ class NotificationService {
     void Function(NotificationResponse)? onSelectNotification,
     bool requestPermissions = true,
   }) async {
-    if (_initialized) return;
+    if (_initialized || kIsWeb) return;
 
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
@@ -134,6 +134,7 @@ class NotificationService {
   }
 
   Future<String?> getLaunchPayload() async {
+    if (kIsWeb) return null;
     try {
       final details = await _localNotifications.getNotificationAppLaunchDetails();
       if (details != null && details.didNotificationLaunchApp) {

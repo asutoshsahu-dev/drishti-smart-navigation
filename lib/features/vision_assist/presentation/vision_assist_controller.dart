@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show DeviceOrientation;
@@ -18,6 +17,8 @@ import '../services/haptic_feedback_service.dart';
 import '../services/object_risk_tracker.dart';
 import '../services/on_device_vision_service.dart';
 import '../services/speech_guidance_service.dart';
+import '../services/temp_file_cleanup_stub.dart'
+    if (dart.library.io) '../services/temp_file_cleanup_io.dart';
 import '../services/vision_contracts.dart';
 
 final groqVisionServiceProvider = Provider<VisionAnalyzer>((ref) {
@@ -1112,12 +1113,7 @@ class VisionAssistController extends Notifier<VisionAssistState> {
         final xFile = await activeCam.takePicture();
         final bytes = await xFile.readAsBytes();
         if (!kIsWeb) {
-          try {
-            final file = File(xFile.path);
-            if (await file.exists()) {
-              await file.delete();
-            }
-          } catch (_) {}
+          await deleteTempFileIfPresent(xFile.path);
         }
         capturedBytes = bytes;
       } finally {

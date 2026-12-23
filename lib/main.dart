@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,16 +25,23 @@ Future<void> main() async {
   // Verify compile-time environment configuration (--dart-define)
   await EnvConfig.load();
 
-  // Initialize Firebase Core and register killed-state background FCM handler
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    if (Firebase.apps.isNotEmpty) {
-      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  // Initialize Firebase Core and register killed-state background FCM handler.
+  // Skip Firebase initialization cleanly when USE_FIREBASE=false (e.g. offline/web demo).
+  const useFirebaseDefined = bool.hasEnvironment('USE_FIREBASE');
+  const useFirebaseFlag = bool.fromEnvironment('USE_FIREBASE', defaultValue: true);
+  final shouldInitFirebase = !useFirebaseDefined || useFirebaseFlag;
+
+  if (shouldInitFirebase) {
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+      if (Firebase.apps.isNotEmpty && !kIsWeb) {
+        FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      }
+    } catch (e) {
+      debugPrint('[Firebase] Initialization notice: $e');
     }
-  } catch (e) {
-    debugPrint('[Firebase] Initialization notice: $e');
   }
 
   // Initialize persistent authentication storage & offline safety queue

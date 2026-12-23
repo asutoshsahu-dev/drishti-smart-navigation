@@ -1,7 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+
+import 'network_lookup_stub.dart'
+    if (dart.library.io) 'network_lookup_io.dart';
 
 enum CircuitState { closed, open, halfOpen }
 
@@ -27,12 +29,7 @@ class NetworkReachabilityService {
       }
     }
     if (kIsWeb) return true;
-    try {
-      final result = await InternetAddress.lookup(host).timeout(timeout);
-      return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
+    return lookupHostReachability(host, timeout);
   }
 }
 

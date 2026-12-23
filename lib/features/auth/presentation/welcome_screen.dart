@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/config/demo_config.dart';
 import '../../../core/widgets/drishti_logo_mark.dart';
+import '../../../shared/repositories/in_memory_data_store.dart';
 
 /// Drishti Welcome Screen
 ///
@@ -255,6 +257,43 @@ class WelcomeScreen extends StatelessWidget {
                                     accentColor: Colors.white,
                                     onPressed: () => context.push('/login'),
                                   ),
+                                  if (DemoConfig.isHrDemo) ...[
+                                    const SizedBox(height: 12),
+                                    _RoleEntryCard(
+                                      minHeight: 72,
+                                      semanticLabel:
+                                          'Explore Live Demo button. Opens the simulated Caregiver dashboard immediately without login.',
+                                      title: 'Explore Live Demo',
+                                      subtitle:
+                                          'Instant preview · Simulated cane data',
+                                      icon: Icons.play_circle_fill_rounded,
+                                      iconSize: 24,
+                                      backgroundColor: isDark
+                                          ? const Color(0xFF0F3D2E)
+                                          : const Color(0xFF15803D),
+                                      borderColor: isDark
+                                          ? const Color(0xFF22C55E)
+                                          : const Color(0xFF166534),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: AppColors.slate950.withValues(
+                                            alpha: isDark ? 0.25 : 0.08,
+                                          ),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                      iconBadgeColor:
+                                          Colors.white.withValues(alpha: 0.16),
+                                      accentColor: Colors.white,
+                                      onPressed: () {
+                                        InMemoryDataStore()
+                                            .authenticateDefaultUser(
+                                          hasPairedDevice: true,
+                                        );
+                                      },
+                                    ),
+                                  ],
                                   const SizedBox(height: 12),
 
                                   // ── 5. CREATE GUARDIAN ACCOUNT TEXT LINK ──

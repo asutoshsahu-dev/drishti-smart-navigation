@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../core/config/demo_config.dart';
 import '../../core/services/auth_storage_service.dart';
 import '../models/caregiver_user.dart';
 import '../models/device_auth_request.dart';
@@ -232,6 +233,195 @@ class InMemoryDataStore
     _guardianCodes.clear();
     _guardianInvites.clear();
     _authRequests.clear();
+
+    if (DemoConfig.isHrDemo) {
+      _seedHrDemoData(defaultDeviceId, now);
+    }
+  }
+
+  /// Populates realistic simulated telemetry for browser preview deployments
+  /// (`--dart-define=HR_DEMO=true`). Never invoked in default builds or tests.
+  void _seedHrDemoData(String defaultDeviceId, DateTime now) {
+    const demoOwnerUid = 'user_caregiver_01';
+    const baseLat = 20.8358;
+    const baseLng = 85.1388;
+
+    _devices[defaultDeviceId] = DeviceState(
+      deviceId: defaultDeviceId,
+      ownerUid: demoOwnerUid,
+      authorizedUids: const [demoOwnerUid],
+      status: DeviceConnectionStatus.online,
+      firmwareVersion: '1.5.0-hardened',
+      lastHeartbeatAt: now,
+      lastLocationAt: now,
+      connectivityType: 'WiFi',
+      signalStrengthDbm: -61,
+      activeConfigVersion: 1,
+      waterDetected: false,
+      waterSensorValue: 12,
+      waterSensorStatus: 'Working',
+      lastWaterDetectedAt: now.subtract(const Duration(hours: 6)),
+      obstacleDistanceCm: 142,
+      obstacleDetected: true,
+      obstacleAlertLevel: 'CAUTION',
+      pairingPin: '2025',
+      uptimeSeconds: 14820,
+    );
+
+    final trail = <LocationPoint>[
+      LocationPoint(
+        id: 'demo_pt_1',
+        latitude: baseLat - 0.0018,
+        longitude: baseLng - 0.0015,
+        accuracyMeters: 6.5,
+        speedKph: 3.4,
+        recordedAt: now.subtract(const Duration(minutes: 6)),
+        receivedAt: now.subtract(const Duration(minutes: 6)),
+        address: 'College Road, Near Gate 1 (Demo Telemetry)',
+      ),
+      LocationPoint(
+        id: 'demo_pt_2',
+        latitude: baseLat - 0.0011,
+        longitude: baseLng - 0.0009,
+        accuracyMeters: 5.8,
+        speedKph: 3.6,
+        recordedAt: now.subtract(const Duration(minutes: 4)),
+        receivedAt: now.subtract(const Duration(minutes: 4)),
+        address: 'Main Market Crosswalk (Demo Telemetry)',
+      ),
+      LocationPoint(
+        id: 'demo_pt_3',
+        latitude: baseLat - 0.0004,
+        longitude: baseLng - 0.0003,
+        accuracyMeters: 4.9,
+        speedKph: 3.2,
+        recordedAt: now.subtract(const Duration(minutes: 2)),
+        receivedAt: now.subtract(const Duration(minutes: 2)),
+        address: 'Park Avenue Walking Path (Demo Telemetry)',
+      ),
+      LocationPoint(
+        id: 'demo_pt_4',
+        latitude: baseLat,
+        longitude: baseLng,
+        accuracyMeters: 4.2,
+        speedKph: 2.8,
+        recordedAt: now,
+        receivedAt: now,
+        address: 'Home Safe Zone · Demo Location',
+      ),
+    ];
+    _locationHistory[defaultDeviceId] = trail;
+
+    _geofences[defaultDeviceId] = GeofenceZone(
+      zoneId: 'zone_demo_home',
+      deviceId: defaultDeviceId,
+      centreLatitude: baseLat,
+      centreLongitude: baseLng,
+      radiusMeters: 500.0,
+      enabled: true,
+      label: 'Home Safe Zone (Demo)',
+      updatedAt: now.subtract(const Duration(days: 2)),
+    );
+
+    _guardians[defaultDeviceId] = [
+      GuardianMember(
+        id: demoOwnerUid,
+        name: 'Primary Guardian',
+        relationship: 'Family Caregiver',
+        phone: '+919876543210',
+        email: 'guardian@example.com',
+        role: GuardianRole.primary,
+        status: GuardianStatus.active,
+        isPrimary: true,
+        joinedAt: now.subtract(const Duration(days: 30)),
+      ),
+      GuardianMember(
+        id: 'guardian_demo_02',
+        name: 'Ananya Sahu',
+        relationship: 'Sister',
+        phone: '+919811223344',
+        email: 'ananya.demo@drishti.app',
+        role: GuardianRole.secondary,
+        status: GuardianStatus.active,
+        isPrimary: false,
+        joinedAt: now.subtract(const Duration(days: 12)),
+      ),
+    ];
+
+    _sosEvents[defaultDeviceId] = [
+      SosEvent(
+        eventId: 'sos_demo_resolved_01',
+        deviceId: defaultDeviceId,
+        type: 'SOS',
+        title: 'Demo Drill SOS (Resolved)',
+        latitude: baseLat - 0.0004,
+        longitude: baseLng - 0.0003,
+        accuracyMeters: 5.5,
+        status: SosStatus.resolved,
+        recordedAt: now.subtract(const Duration(hours: 18)),
+        receivedAt: now.subtract(const Duration(hours: 18)),
+        acknowledgedAt: now.subtract(const Duration(hours: 18) - const Duration(seconds: 22)),
+        respondingAt: now.subtract(const Duration(hours: 18) - const Duration(minutes: 2)),
+        resolvedAt: now.subtract(const Duration(hours: 18) - const Duration(minutes: 8)),
+        acknowledgedByUid: demoOwnerUid,
+        respondingBy: 'Primary Guardian',
+        resolvedBy: 'Primary Guardian',
+        address: 'Park Avenue Walking Path (Simulated Drill)',
+      ),
+      SosEvent(
+        eventId: 'water_demo_01',
+        deviceId: defaultDeviceId,
+        type: 'WATER_DETECTED',
+        latitude: baseLat - 0.0011,
+        longitude: baseLng - 0.0009,
+        accuracyMeters: 6.0,
+        status: SosStatus.closed,
+        recordedAt: now.subtract(const Duration(hours: 6)),
+        receivedAt: now.subtract(const Duration(hours: 6)),
+        closedAt: now.subtract(const Duration(hours: 5, minutes: 50)),
+        address: 'Main Market Crosswalk (Simulated Hazard)',
+      ),
+    ];
+
+    var tick = 0;
+    final heartbeatTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      tick++;
+      final ts = DateTime.now();
+      final existing = _devices[defaultDeviceId];
+      if (existing != null) {
+        final distances = [142, 195, 240, 88, 160];
+        final nextDist = distances[tick % distances.length];
+        final alertLevel = nextDist < 100
+            ? 'CRITICAL'
+            : (nextDist <= 220 ? 'CAUTION' : 'CLEAR');
+        final updated = existing.copyWith(
+          status: DeviceConnectionStatus.online,
+          lastHeartbeatAt: ts,
+          lastLocationAt: ts,
+          obstacleDistanceCm: nextDist,
+          obstacleDetected: nextDist <= 250,
+          obstacleAlertLevel: alertLevel,
+          uptimeSeconds: existing.uptimeSeconds + 4,
+        );
+        _devices[defaultDeviceId] = updated;
+        _deviceControllers[defaultDeviceId]?.add(updated);
+      }
+
+      final pts = _locationHistory[defaultDeviceId];
+      if (pts != null && pts.isNotEmpty) {
+        final angleOffset = (tick % 8) * 0.00004;
+        final latest = pts.last.copyWith(
+          latitude: baseLat + angleOffset,
+          longitude: baseLng + (tick.isEven ? angleOffset : -angleOffset),
+          recordedAt: ts,
+          receivedAt: ts,
+        );
+        pts[pts.length - 1] = latest;
+        _latestLocationControllers[defaultDeviceId]?.add(latest);
+        _historyControllers[defaultDeviceId]?.add(List.unmodifiable(pts));
+      }
+    });
+    _activeTimers.add(heartbeatTimer);
   }
 
   // ==========================================
