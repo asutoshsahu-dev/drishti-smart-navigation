@@ -23,6 +23,21 @@ export PATH="${FLUTTER_DIR}/bin:${PATH}"
 flutter --version
 flutter config --enable-web --no-analytics
 flutter pub get
-flutter build web --release --no-pub \
-  --dart-define="USE_FIREBASE=${USE_FIREBASE}" \
-  --dart-define="HR_DEMO=${HR_DEMO}"
+DART_DEFINES=(
+  "--dart-define=USE_FIREBASE=${USE_FIREBASE}"
+  "--dart-define=HR_DEMO=${HR_DEMO}"
+)
+
+# Keep GROQ_API_KEY strictly server-side in api/groq/chat/completions.js so no
+# secret is embedded into the public build/web/main.dart.js bundle.
+if [ -n "${GROQ_API_KEY:-}" ]; then
+  DART_DEFINES+=("--dart-define=GROQ_PROXY_URL=/api/groq/chat/completions")
+fi
+if [ -n "${GROQ_VISION_MODEL:-}" ]; then
+  DART_DEFINES+=("--dart-define=GROQ_VISION_MODEL=${GROQ_VISION_MODEL}")
+fi
+if [ -n "${GROQ_FALLBACK_VISION_MODEL:-}" ]; then
+  DART_DEFINES+=("--dart-define=GROQ_FALLBACK_VISION_MODEL=${GROQ_FALLBACK_VISION_MODEL}")
+fi
+
+flutter build web --release --no-pub "${DART_DEFINES[@]}"

@@ -85,12 +85,16 @@ void main() {
     test('EnvConfig never embeds fallback API keys in source', () async {
       await EnvConfig.load(forceReload: true);
       expect(EnvConfig.groqApiKey, isEmpty);
+      expect(EnvConfig.groqProxyUrl, isEmpty);
       expect(EnvConfig.googleMapsApiKey, isEmpty);
 
       EnvConfig.setRuntimeValue('GROQ_API_KEY', 'runtime_test_key');
+      EnvConfig.setRuntimeValue('GROQ_PROXY_URL', '/api/groq/chat/completions');
       expect(EnvConfig.groqApiKey, equals('runtime_test_key'));
+      expect(EnvConfig.groqProxyUrl, equals('/api/groq/chat/completions'));
       EnvConfig.clearRuntimeValues();
       expect(EnvConfig.groqApiKey, isEmpty);
+      expect(EnvConfig.groqProxyUrl, isEmpty);
     });
 
     test('CaregiverUser serialization omits plaintext password fields', () {

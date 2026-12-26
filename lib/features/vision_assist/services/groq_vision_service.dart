@@ -46,6 +46,7 @@ class _GroqHttpResult {
 /// protected by reachability checks, rate-limit cooldown tracking, and a circuit breaker.
 class GroqVisionService implements VisionAnalyzer {
   final String? _explicitApiKey;
+  final String? _explicitProxyUrl;
   final String? _explicitModel;
   final String? _explicitFallbackModel;
   final http.Client _client;
@@ -62,6 +63,7 @@ class GroqVisionService implements VisionAnalyzer {
 
   GroqVisionService({
     String? apiKey,
+    String? proxyUrl,
     String? primaryModel,
     String? fallbackModel,
     http.Client? client,
@@ -70,6 +72,7 @@ class GroqVisionService implements VisionAnalyzer {
     DateTime Function()? clock,
     Duration? defaultRetryDelay,
   })  : _explicitApiKey = apiKey,
+        _explicitProxyUrl = proxyUrl,
         _explicitModel = primaryModel,
         _explicitFallbackModel = fallbackModel,
         _client = client ?? http.Client(),
@@ -136,6 +139,17 @@ class GroqVisionService implements VisionAnalyzer {
     return EnvConfig.groqApiKey;
   }
 
+  String get proxyUrl {
+    if (_explicitApiKey != null) {
+      return _explicitProxyUrl ?? '';
+    }
+    final explicit = _explicitProxyUrl;
+    if (explicit != null && explicit.isNotEmpty) {
+      return explicit;
+    }
+    return EnvConfig.groqProxyUrl;
+  }
+
   @override
   String get primaryModel {
     if (_explicitModel != null && _explicitModel.isNotEmpty) {
@@ -154,7 +168,7 @@ class GroqVisionService implements VisionAnalyzer {
   }
 
   @override
-  bool get hasApiKey => apiKey.isNotEmpty;
+  bool get hasApiKey => apiKey.isNotEmpty || proxyUrl.isNotEmpty;
 
   static String _missingKeyMessage(bool isHindi) {
     return isHindi
@@ -302,17 +316,27 @@ class GroqVisionService implements VisionAnalyzer {
     var activeModel = _asString(payload['model']) ?? primaryModel;
     var activePayload = payload;
 
+    final targetProxy = proxyUrl;
+    final endpointUri = targetProxy.isNotEmpty
+        ? ((kIsWeb && targetProxy.startsWith('/'))
+            ? Uri.base.resolve(targetProxy)
+            : Uri.parse(targetProxy))
+        : Uri.parse(_groqEndpoint);
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      if (targetProxy.isEmpty) 'Authorization': 'Bearer $key',
+    };
+    final requestTimeout =
+        targetProxy.isNotEmpty ? const Duration(seconds: 18) : const Duration(seconds: 10);
+
     Future<http.Response> send(Map<String, dynamic> bodyPayload) {
       return _client
           .post(
-            Uri.parse(_groqEndpoint),
-            headers: {
-              'Authorization': 'Bearer $key',
-              'Content-Type': 'application/json',
-            },
+            endpointUri,
+            headers: headers,
             body: jsonEncode(bodyPayload),
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(requestTimeout);
     }
 
     try {
@@ -678,7 +702,7 @@ class GroqVisionService implements VisionAnalyzer {
     final isHindi = language == AppLanguage.hindi;
     final sw = Stopwatch()..start();
 
-    if (key.isEmpty) {
+    if (!hasApiKey) {
       sw.stop();
       final msg = _missingKeyMessage(isHindi);
       debugPrint('[GroqVision] $msg');
@@ -987,7 +1011,7 @@ class GroqVisionService implements VisionAnalyzer {
     final model = primaryModel;
     final isHindi = language == AppLanguage.hindi;
 
-    if (key.isEmpty) {
+    if (!hasApiKey) {
       sw.stop();
       final msg = _missingKeyMessage(isHindi);
       return VisionModeResult(

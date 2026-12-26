@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:smart_navigation/core/config/env_config.dart';
 import 'package:smart_navigation/core/localization/app_language.dart';
 import 'package:smart_navigation/core/services/network_resilience.dart';
 import 'package:smart_navigation/features/vision_assist/models/assistive_vision_mode.dart';
@@ -611,6 +612,71 @@ void main() {
       );
       expect(hazard.type, isNot(HazardType.clear));
       expect(hazard.severity, isNot(HazardSeverity.safe));
+    });
+
+    test('uses same-origin proxy endpoint without Authorization header when configured', () async {
+      http.Request? capturedRequest;
+      final proxyClient = MockClient((request) async {
+        capturedRequest = request;
+        return http.Response(
+          jsonEncode({
+            'model': 'qwen/qwen3.8-27b',
+            'choices': [
+              {
+                'message': {
+                  'content': jsonEncode({
+                    'hazard_detected': true,
+                    'hazard_type': 'obstacle',
+                    'object_name': 'chair',
+                    'severity': 'warning',
+                    'direction': 'center',
+                    'distance_meters': 1.5,
+                    'spoken_alert': 'Chair ahead in the center.',
+                    'scene_description': 'A chair blocks the path ahead.',
+                  }),
+                },
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = GroqVisionService(
+        proxyUrl: '/api/groq/chat/completions',
+        primaryModel: 'qwen/qwen3.8-27b',
+        client: proxyClient,
+      );
+
+      expect(service.hasApiKey, isTrue);
+      final detailed = await service.analyzeFrameDetailed(
+        Uint8List.fromList([1, 2, 3]),
+        language: AppLanguage.english,
+      );
+      expect(detailed.isSuccess, isTrue);
+      expect(capturedRequest, isNotNull);
+      expect(capturedRequest!.url.toString(), equals('/api/groq/chat/completions'));
+      expect(capturedRequest!.headers.containsKey('authorization'), isFalse);
+      expect(capturedRequest!.headers.containsKey('Authorization'), isFalse);
+    });
+
+    test('explicit empty apiKey stays unconfigured even when runtime proxy URL is set', () async {
+      EnvConfig.setRuntimeValue('GROQ_PROXY_URL', '/api/groq/chat/completions');
+      addTearDown(EnvConfig.clearRuntimeValues);
+
+      final defaultProxyService = GroqVisionService();
+      expect(defaultProxyService.hasApiKey, isTrue);
+      expect(defaultProxyService.proxyUrl, equals('/api/groq/chat/completions'));
+
+      final explicitEmptyService = GroqVisionService(apiKey: '');
+      expect(explicitEmptyService.hasApiKey, isFalse);
+      final result = await explicitEmptyService.analyzeFrameDetailed(
+        Uint8List.fromList([1, 2, 3]),
+        language: AppLanguage.english,
+      );
+      expect(result.isSuccess, isFalse);
+      expect(result.error, contains('--dart-define-from-file=.env'));
     });
   });
 

@@ -54,6 +54,14 @@ class EnvConfig {
     return _getValue('GROQ_API_KEY') ?? '';
   }
 
+  /// Optional same-origin backend proxy path for web deployments so secrets
+  /// stay server-side (e.g. `/api/groq/chat/completions` on Vercel).
+  static String get groqProxyUrl {
+    const defined = String.fromEnvironment('GROQ_PROXY_URL', defaultValue: '');
+    if (defined.isNotEmpty) return defined;
+    return _getValue('GROQ_PROXY_URL') ?? '';
+  }
+
   static String get groqVisionModel {
     const defined = String.fromEnvironment('GROQ_VISION_MODEL', defaultValue: '');
     if (defined.isNotEmpty) return defined;
