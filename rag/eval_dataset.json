@@ -1,0 +1,177 @@
+[
+  {
+    "id": "hw-ultrasonic-echo",
+    "query": "Which GPIO pin connects to the HC-SR04 ECHO pin and why is a resistor divider used?",
+    "answerable": true,
+    "expectedSources": ["README.md", "info/README.md", "architecture-review.md", "info/prd.md"],
+    "requiredFacts": ["GPIO18", "1 kΩ", "2 kΩ"]
+  },
+  {
+    "id": "hw-gps-uart",
+    "query": "Which ESP32 UART pins connect to the NEO-6M GPS module and at what baud rate?",
+    "answerable": true,
+    "expectedSources": ["README.md", "info/README.md", "info/prd.md"],
+    "requiredFacts": ["GPIO16", "GPIO17", "9600"]
+  },
+  {
+    "id": "hw-rain-sensor",
+    "query": "How is the FC-37 rain and puddle sensor wired to the ESP32?",
+    "answerable": true,
+    "expectedSources": ["README.md", "info/README.md", "info/prd.md"],
+    "requiredFacts": ["GPIO34", "GPIO35", "3.3V"]
+  },
+  {
+    "id": "hw-sos-button",
+    "query": "Which pin is the PBS-11B physical SOS push button connected to?",
+    "answerable": true,
+    "expectedSources": ["README.md", "info/README.md", "info/prd.md"],
+    "requiredFacts": ["GPIO33", "INPUT_PULLUP"]
+  },
+  {
+    "id": "hw-buzzer-motor",
+    "query": "Which GPIO pins drive the SFM-27 buzzer and Flat Coin vibration motor?",
+    "answerable": true,
+    "expectedSources": ["README.md", "info/README.md", "info/prd.md"],
+    "requiredFacts": ["GPIO23", "GPIO26", "2N2222"]
+  },
+  {
+    "id": "hw-power-source",
+    "query": "What powers the smart cane and why is there no fabricated battery percentage?",
+    "answerable": true,
+    "expectedSources": ["README.md", "info/design.md", "architecture-review.md", "info/prd.md"],
+    "requiredFacts": ["5V", "Powerbank"]
+  },
+  {
+    "id": "fw-ultrasonic-crosstalk",
+    "query": "Why does the firmware use a 70 ms ultrasonic cycle and Core 1 pinning?",
+    "answerable": true,
+    "expectedSources": ["README.md"],
+    "requiredFacts": ["70 ms", "Core 1"]
+  },
+  {
+    "id": "sec-hmac-headers",
+    "query": "What HTTP headers and signature algorithm authenticate ESP32 requests to Cloud Functions?",
+    "answerable": true,
+    "expectedSources": ["SECURITY.md", "info/api.md", "architecture-review.md", "README.md"],
+    "requiredFacts": ["X-Device-Id", "X-Timestamp", "X-Signature", "HMAC-SHA256"]
+  },
+  {
+    "id": "sec-replay-window",
+    "query": "What clock skew window and TTL protect HMAC requests from replay attacks?",
+    "answerable": true,
+    "expectedSources": ["SECURITY.md", "info/api.md", "README.md"],
+    "requiredFacts": ["-300s", "+60s", "seenSignatures"]
+  },
+  {
+    "id": "sec-spark-fallback",
+    "query": "How does Spark plan ESP32 authentication work without Cloud Functions?",
+    "answerable": true,
+    "expectedSources": ["SECURITY.md", "info/api.md", "README.md", "architecture-review.md"],
+    "requiredFacts": ["deviceAuthUid", "authRequests"]
+  },
+  {
+    "id": "sec-device-secrets",
+    "query": "Who can read or write the deviceSecrets collection in Firestore rules?",
+    "answerable": true,
+    "expectedSources": ["SECURITY.md", "info/database.md", "info/authentication-and-security.md"],
+    "requiredFacts": ["deviceSecrets", "allow read, write: if false"]
+  },
+  {
+    "id": "sec-account-deletion",
+    "query": "What happens if Firebase Auth deletion fails during caregiver account deletion?",
+    "answerable": true,
+    "expectedSources": ["SECURITY.md", "info/authentication-and-security.md"],
+    "requiredFacts": ["re-authentication", "rolls back"]
+  },
+  {
+    "id": "db-geofence-hysteresis",
+    "query": "How does geofencing prevent false GPS drift exit alerts?",
+    "answerable": true,
+    "expectedSources": ["README.md", "info/api.md", "info/design.md"],
+    "requiredFacts": ["25", "30", "2"]
+  },
+  {
+    "id": "db-guardian-codes",
+    "query": "How are 4-digit guardianCodes stored and protected from enumeration?",
+    "answerable": true,
+    "expectedSources": ["info/database.md", "SECURITY.md", "info/authentication-and-security.md"],
+    "requiredFacts": ["guardianCodes", "allow list: if false"]
+  },
+  {
+    "id": "ai-vision-offline",
+    "query": "How does Assistive Vision handle offline conditions and Groq rate limits?",
+    "answerable": true,
+    "expectedSources": ["README.md", "CHANGELOG.md", "info/README.md", "info/prd.md"],
+    "requiredFacts": ["EfficientDet-Lite2", "CircuitBreaker"]
+  },
+  {
+    "id": "web-vercel-demo",
+    "query": "How does the Vercel web demo build and keep GROQ_API_KEY secret?",
+    "answerable": true,
+    "expectedSources": ["README.md"],
+    "requiredFacts": ["vercel-build.sh", "HR_DEMO"]
+  },
+  {
+    "id": "safety-sos-112",
+    "query": "Does pressing SOS automatically dial 112 or 911 police emergency services?",
+    "answerable": true,
+    "expectedSources": ["README.md", "info/README.md", "info/design.md", "info/prd.md"],
+    "requiredFacts": ["does not replace", "prototype"]
+  },
+  {
+    "id": "design-color-tokens",
+    "query": "What are the canonical light and dark mode primary and danger color hex tokens?",
+    "answerable": true,
+    "expectedSources": ["design.md", "info/design.md"],
+    "requiredFacts": ["#2563EB", "#60A5FA", "#DC2626"]
+  },
+  {
+    "id": "ops-lost-laptop",
+    "query": "Which private secret files must be backed up or recreated on a new laptop?",
+    "answerable": true,
+    "expectedSources": ["README.md"],
+    "requiredFacts": [".env", "secrets.h", "key.properties"]
+  },
+  {
+    "id": "typo-geofncing-hystresis",
+    "query": "geofncing hystresis gps drift filtering",
+    "answerable": true,
+    "expectedSources": ["README.md", "info/api.md", "info/design.md"],
+    "requiredFacts": ["hysteresis", "25"]
+  },
+  {
+    "id": "unans-ble-uuid",
+    "query": "What is the BLE GATT service UUID for Bluetooth nearby cane pairing?",
+    "answerable": false,
+    "expectedSources": [],
+    "requiredFacts": []
+  },
+  {
+    "id": "unans-ios-appstore",
+    "query": "What is the Apple iOS App Store bundle ID and TestFlight link?",
+    "answerable": false,
+    "expectedSources": [],
+    "requiredFacts": []
+  },
+  {
+    "id": "unans-stripe-billing",
+    "query": "What are the Stripe subscription pricing tiers and webhook signing secrets?",
+    "answerable": false,
+    "expectedSources": [],
+    "requiredFacts": []
+  },
+  {
+    "id": "unans-postgres-migration",
+    "query": "How do I run PostgreSQL Alembic schema migrations in Docker Compose?",
+    "answerable": false,
+    "expectedSources": [],
+    "requiredFacts": []
+  },
+  {
+    "id": "unans-solar-panel",
+    "query": "What wattage solar panel charges the cane handle LiFePO4 pack?",
+    "answerable": false,
+    "expectedSources": [],
+    "requiredFacts": []
+  }
+]

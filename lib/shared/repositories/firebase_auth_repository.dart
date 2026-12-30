@@ -814,7 +814,7 @@ class FirebaseAuthRepository implements AuthRepository {
 
     if (isOwnerOrFirst && existingDeviceAuthUid.isEmpty) {
       try {
-        final reqsSnap = await deviceDoc.collection('authRequests').get();
+        final reqsSnap = await deviceDoc.collection('authRequests').limit(50).get();
         if (reqsSnap.docs.isNotEmpty) {
           final requests = reqsSnap.docs
               .map((d) => DeviceAuthRequest.fromMap(d.data(), id: d.id))
@@ -853,9 +853,13 @@ class FirebaseAuthRepository implements AuthRepository {
     final ownerUid = snap.data()?['ownerUid']?.toString().trim() ?? '';
     if (ownerUid == activeUid) {
       // Clean up guardians before releasing ownerUid so strict ownership rules permit deletion.
-      final guardiansSnap = await deviceRef.collection('guardians').get();
-      for (final doc in guardiansSnap.docs) {
-        await doc.reference.delete();
+      final guardiansSnap = await deviceRef.collection('guardians').limit(100).get();
+      if (guardiansSnap.docs.isNotEmpty) {
+        final batch = _firestore.batch();
+        for (final doc in guardiansSnap.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
       }
       await deviceRef.update({
         'ownerUid': null,
@@ -902,11 +906,15 @@ class FirebaseAuthRepository implements AuthRepository {
     CollectionReference<Map<String, dynamic>> col,
   ) async {
     try {
-      final snap = await col.get();
-      for (final doc in snap.docs) {
-        try {
-          await doc.reference.delete();
-        } catch (_) {}
+      while (true) {
+        final snap = await col.limit(450).get();
+        if (snap.docs.isEmpty) return;
+        final batch = _firestore.batch();
+        for (final doc in snap.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+        if (snap.docs.length < 450) return;
       }
     } catch (_) {}
   }
@@ -1419,6 +1427,7 @@ class FirebaseAuthRepository implements AuthRepository {
         .doc(uid)
         .collection('guardianInvites')
         .orderBy('createdAt', descending: true)
+        .limit(50)
         .snapshots()
         .map((snap) {
       return snap.docs

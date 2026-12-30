@@ -14,10 +14,15 @@ class FirestoreGuardianRepository implements GuardianRepository {
   CollectionReference<Map<String, dynamic>> _collection(String deviceId) =>
       _firestore.collection('devices').doc(deviceId).collection('guardians');
 
+  static const int maxGuardiansStreamLimit = 50;
+
   @override
   Stream<List<GuardianMember>> watchGuardians(String deviceId) {
     return resilientStream<List<GuardianMember>>(
-      () => _collection(deviceId).snapshots().map((snapshot) {
+      () => _collection(deviceId)
+          .limit(maxGuardiansStreamLimit)
+          .snapshots()
+          .map((snapshot) {
         final list = snapshot.docs
             .map(
               (doc) => GuardianMember.fromMap({

@@ -22,6 +22,11 @@ jobs:
           cache-dependency-path: functions/package-lock.json
       - run: npm ci
       - run: npm test
+      - run: node --test ../test/groq_proxy.test.js
+      - run: node --test ../test/rag_eval.test.js
+      - run: node ../rag/eval.js --strict
+      - run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
 
   flutter-analyze-and-test:
     name: Flutter Analyze & Test Suite

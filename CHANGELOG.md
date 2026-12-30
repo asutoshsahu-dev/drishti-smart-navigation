@@ -144,3 +144,6 @@ All notable updates to the **Drishti (`smart_navigation`)** Guardian App follow 
 ## [1.5.22+40] - 2026-12-13 (Final Exhibition Release)
 - **Project Closure Milestone:** Formal exhibition examination completed; archived as final build `v1.5.22+40` (`DRISHTI_101` firmware `1.5.0-hardened`) with synchronized build/version documentation in `README.md`, `SECURITY.md`, and `.planning/` records.
 - Deep audit fixes: fix ForgotPasswordSheet silent failure masking, add error handling to PairDeviceScreen hardware link approval, improve WCAG AA contrast and empty-state scrolling in NotificationCenterSheet, expand compact 1.50x scaling in QuickActionsGrid/UrgentSosBanner/LegalScreen/SosHistoryScreen/MapTelemetryOverlay/LiveMapScreen, sanitize SOS SnackBar error messages, and complete TalkBack semantics and tooltips across Dashboard, PairDevice, Geofence, Guardians, CaregiverProfile, Notifications, and MapAttributionLayer.
+
+## [1.5.23+41] - 2026-12-30
+- Checklist audit hardening: web SEO/legal pages, OG preview, robots/sitemap, CSP/HSTS/cache headers, /api/health, Cloud Functions logging/idempotency/health, CI proxy tests & Dependabot, custom ErrorWidget, PII log scrubbing, reduced-motion auth routes, clickable mailto legal contact, restrained loading indicator, removed BackdropFilter/sparkle icon, bounded Firestore queries & batched deletes.

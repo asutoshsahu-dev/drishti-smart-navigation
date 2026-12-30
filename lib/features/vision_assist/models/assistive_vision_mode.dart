@@ -95,7 +95,7 @@ enum AssistiveVisionMode {
   IconData get icon {
     switch (this) {
       case AssistiveVisionMode.all:
-        return Icons.auto_awesome_rounded;
+        return Icons.center_focus_strong_rounded;
       case AssistiveVisionMode.objects:
         return Icons.radar_rounded;
       case AssistiveVisionMode.text:

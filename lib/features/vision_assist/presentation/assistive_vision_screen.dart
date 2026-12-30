@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -895,7 +894,7 @@ class _AssistiveVisionScreenState extends ConsumerState<AssistiveVisionScreen>
                     ),
             ),
 
-            // Top Status Indicator with subtle frosted backdrop blur over video
+            // Top Status Indicator with high-contrast scrim over live video
             Positioned(
               top: 12,
               left: 12,
@@ -904,46 +903,40 @@ class _AssistiveVisionScreenState extends ConsumerState<AssistiveVisionScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   if (state.isContinuousScan && state.activeMode.isObstacleAware)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: AppColors.success400.withValues(alpha: 0.60),
+                          width: 1.0,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.circle,
+                            color: AppColors.success400,
+                            size: 8,
                           ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.success400.withValues(alpha: 0.45),
-                              width: 1.0,
+                          const SizedBox(width: 6),
+                          Text(
+                            isHindi
+                                ? 'लाइव स्कैन चालू'
+                                : 'LIVE SCAN ACTIVE',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.circle,
-                                color: AppColors.success400,
-                                size: 8,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isHindi
-                                    ? 'लाइव स्कैन चालू'
-                                    : 'LIVE SCAN ACTIVE',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       ),
                     )
                   else
@@ -1023,72 +1016,66 @@ class _AssistiveVisionScreenState extends ConsumerState<AssistiveVisionScreen>
                 ),
               ),
 
-            // Frosted-glass bottom gesture bar with soft red SOS tint
+            // High-contrast bottom gesture bar with SOS highlight
             Positioned(
               bottom: 12,
               left: 12,
               right: 12,
               child: ExcludeSemantics(
-                child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      width: 1.0,
                     ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        width: 1.0,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Flexible(
+                        child: _GestureHint(
+                          label: isHindi ? '1-टैप: स्थिति' : '1-Tap: Status',
+                        ),
                       ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Flexible(
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: _GestureHint(
+                          label:
+                              isHindi ? '2-टैप: AI स्कैन' : '2-Tap: AI Scan',
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.danger.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                              color:
+                                  AppColors.danger400.withValues(alpha: 0.65),
+                              width: 1.0,
+                            ),
+                          ),
                           child: _GestureHint(
-                            label: isHindi ? '1-टैप: स्थिति' : '1-Tap: Status',
+                            label: isHindi ? 'दबाए रखें: SOS' : 'Hold: SOS',
+                            color: AppColors.danger200,
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: _GestureHint(
-                            label:
-                                isHindi ? '2-टैप: AI स्कैन' : '2-Tap: AI Scan',
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.danger.withValues(alpha: 0.35),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color:
-                                    AppColors.danger400.withValues(alpha: 0.50),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: _GestureHint(
-                              label: isHindi ? 'दबाए रखें: SOS' : 'Hold: SOS',
-                              color: AppColors.danger200,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
             ),
           ],
         ),

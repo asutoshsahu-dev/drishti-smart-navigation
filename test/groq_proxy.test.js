@@ -244,3 +244,51 @@ test('supports raw streaming JSON body when req.body is undefined', async () => 
     globalThis.fetch = originalFetch;
   }
 });
+
+test('rejects SVG data URLs and oversized content-length before parsing body', async () => {
+  const svgCheck = handler.validateAndBuildPayload({
+    ...VALID_PAYLOAD,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'image_url',
+            image_url: { url: 'data:image/svg+xml;base64,PHN2Zz4=' },
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(svgCheck.ok, false);
+  assert.equal(svgCheck.status, 400);
+
+  const req = createMockReq({
+    headers: { 'content-length': String(5 * 1024 * 1024) },
+    body: VALID_PAYLOAD,
+  });
+  const res = createMockRes();
+  await handler(req, res);
+  assert.equal(res.statusCode, 413);
+});
+
+test('health endpoint returns ok JSON on GET and 405 on POST', () => {
+  const healthHandler = require('../api/health');
+  const getReq = createMockReq({ method: 'GET' });
+  const getRes = createMockRes();
+  healthHandler(getReq, getRes);
+  assert.equal(getRes.statusCode, 200);
+  assert.equal(getRes.getHeader('cache-control'), 'no-store');
+  assert.equal(getRes.getJson().status, 'ok');
+  assert.equal(getRes.getJson().groqConfigured, true);
+
+  const headReq = createMockReq({ method: 'HEAD' });
+  const headRes = createMockRes();
+  healthHandler(headReq, headRes);
+  assert.equal(headRes.statusCode, 200);
+
+  const postReq = createMockReq({ method: 'POST' });
+  const postRes = createMockRes();
+  healthHandler(postReq, postRes);
+  assert.equal(postRes.statusCode, 405);
+});

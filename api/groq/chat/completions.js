@@ -11,6 +11,7 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 30;
 const MAX_TRACKED_IPS = 1000;
 
+const ALLOWED_DATA_IMAGE_PREFIX = /^data:image\/(?:jpeg|jpg|png|webp);base64,/i;
 const ALLOWED_ROLES = new Set(['system', 'user', 'assistant']);
 const FORWARD_HEADERS = [
   'content-type',
@@ -170,6 +171,21 @@ async function parseJsonBody(req) {
   }
 }
 
+function logEvent(level, event, details = {}) {
+  const entry = JSON.stringify({
+    level,
+    service: 'groq-proxy',
+    event,
+    timestamp: new Date().toISOString(),
+    ...details,
+  });
+  if (level === 'error') {
+    console.error(entry);
+  } else {
+    console.warn(entry);
+  }
+}
+
 function validateMessageContent(content) {
   if (typeof content === 'string') {
     return { ok: true, value: content };
@@ -189,14 +205,14 @@ function validateMessageContent(content) {
       part.image_url &&
       typeof part.image_url === 'object' &&
       typeof part.image_url.url === 'string' &&
-      part.image_url.url.startsWith('data:image/')
+      ALLOWED_DATA_IMAGE_PREFIX.test(part.image_url.url)
     ) {
       sanitizedParts.push({
         type: 'image_url',
         image_url: { url: part.image_url.url },
       });
     } else {
-      return { ok: false, error: 'Only text and data:image/ URLs are allowed.' };
+      return { ok: false, error: 'Only text and base64 JPEG/PNG/WebP data URLs are allowed.' };
     }
   }
   return { ok: true, value: sanitizedParts };
@@ -271,11 +287,18 @@ async function handler(req, res) {
   }
 
   if (!isSameOrigin(req)) {
+    logEvent('warn', 'origin_rejected', { status: 403 });
     return sendJson(res, 403, { error: { message: 'Cross-origin requests are not allowed.' } });
+  }
+
+  const contentLength = Number(req.headers['content-length']);
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return sendJson(res, 413, { error: { message: 'Request payload is too large.' } });
   }
 
   const apiKey = String(process.env.GROQ_API_KEY || '').trim();
   if (!apiKey) {
+    logEvent('error', 'missing_api_key', { status: 503 });
     return sendJson(res, 503, {
       error: { message: 'GROQ_API_KEY is not configured on the server.' },
     });
@@ -283,6 +306,7 @@ async function handler(req, res) {
 
   const limit = checkRateLimit(getClientIp(req));
   if (!limit.allowed) {
+    logEvent('warn', 'rate_limited', { status: 429, retryAfterSec: limit.retryAfterSec });
     res.setHeader('Retry-After', String(limit.retryAfterSec));
     return sendJson(res, 429, {
       error: {
@@ -329,6 +353,10 @@ async function handler(req, res) {
     res.end(buffer);
   } catch (err) {
     const isTimeout = err && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    logEvent('error', isTimeout ? 'upstream_timeout' : 'upstream_unreachable', {
+      status: isTimeout ? 504 : 502,
+      errorName: err?.name || 'Error',
+    });
     return sendJson(res, isTimeout ? 504 : 502, {
       error: {
         message: isTimeout

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Privacy Policy for Drishti Smart Navigation Cane (DRISHTI_101): explains account data, live GPS, camera AI, sensors, cookies, and account deletion.">
+  <meta name="theme-color" content="#2563EB">
+  <link rel="canonical" href="https://drishti-smart-navigation.vercel.app/privacy.html">
+  <meta property="og:title" content="Privacy Policy | Drishti Smart Navigation Cane">
+  <meta property="og:description" content="How Drishti handles account details, GPS location, cane telemetry, Vision AI frames, cookies, and user data deletion.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://drishti-smart-navigation.vercel.app/privacy.html">
+  <meta property="og:image" content="https://drishti-smart-navigation.vercel.app/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <title>Privacy Policy | Drishti Smart Navigation Cane</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html { font-size: 16px; overflow-x: hidden; background: #F6F7F9; color: #111827; }
+    body {
+      margin: 0;
+      width: 100%;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 1rem;
+      line-height: 1.65;
+      background: #F6F7F9;
+      color: #111827;
+    }
+    a { color: #1D4ED8; text-decoration: underline; }
+    a:focus-visible, button:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+    .site-header {
+      width: 100%;
+      border-bottom: 1px solid #D1D5DB;
+      background: #F1F3F6;
+    }
+    .header-inner {
+      width: 92%;
+      max-width: 60rem;
+      margin: 0 auto;
+      padding: 0.875rem 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.625rem;
+      text-decoration: none;
+      color: #111827;
+      font-weight: 700;
+      font-size: 1.05rem;
+      min-height: 44px;
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border: 1px solid #D1D5DB;
+      border-radius: 4px;
+    }
+    .menu-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #9CA3AF;
+      border-radius: 4px;
+      background: #F6F7F9;
+      color: #111827;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .site-nav {
+      display: none;
+      width: 92%;
+      max-width: 60rem;
+      margin: 0 auto;
+      padding: 0 0 0.875rem 0;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .site-nav.open { display: flex; }
+    .site-nav a {
+      text-decoration: none;
+      color: #111827;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #D1D5DB;
+      border-radius: 4px;
+      background: #F6F7F9;
+    }
+    .hero {
+      width: 92%;
+      max-width: 60rem;
+      margin: 0 auto;
+      padding: clamp(2rem, 5vw, 3.5rem) 0 1.5rem 0;
+      border-bottom: 1px solid #D1D5DB;
+    }
+    .eyebrow {
+      margin: 0 0 0.5rem 0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #1D4ED8;
+    }
+    h1 {
+      margin: 0 0 0.75rem 0;
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .meta { margin: 0; font-size: 0.9rem; color: #4B5563; }
+    main {
+      width: 92%;
+      max-width: 60rem;
+      margin: 0 auto;
+      padding: 1.5rem 0 3rem 0;
+    }
+    section {
+      padding: 1.25rem 0;
+      border-bottom: 1px solid #D1D5DB;
+    }
+    section:last-of-type { border-bottom: 0; }
+    h2 {
+      margin: 0 0 0.5rem 0;
+      font-size: 1.25rem;
+      line-height: 1.3;
+      font-weight: 700;
+      color: #111827;
+    }
+    p { margin: 0 0 0.75rem 0; color: #374151; }
+    ul { margin: 0.5rem 0 0 1.25rem; padding: 0; color: #374151; }
+    li { margin-bottom: 0.4rem; }
+    .notice {
+      padding: 1rem;
+      background: #F1F3F6;
+      border: 1px solid #9CA3AF;
+      border-left: 4px solid #2563EB;
+      border-radius: 4px;
+      margin-bottom: 1rem;
+    }
+    .site-footer {
+      width: 100%;
+      border-top: 1px solid #D1D5DB;
+      background: #F1F3F6;
+      padding: 1.5rem 0;
+    }
+    .footer-inner {
+      width: 92%;
+      max-width: 60rem;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      font-size: 0.9rem;
+      color: #4B5563;
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    @media (min-width: 48rem) {
+      .menu-toggle { display: none; }
+      .site-nav {
+        display: flex;
+        width: auto;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        flex-direction: row;
+        align-items: center;
+      }
+      .site-nav a {
+        border: 0;
+        background: transparent;
+        padding: 0.35rem 0.5rem;
+      }
+      .footer-inner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/">
+        <img src="/icons/Icon-192.png" alt="Drishti Smart Navigation Cane logo" width="32" height="32">
+        <span>Drishti</span>
+      </a>
+      <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <a href="/">Interactive Demo</a>
+        <a href="/privacy.html" aria-current="page">Privacy Policy</a>
+        <a href="/terms.html">Terms</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="hero">
+    <p class="eyebrow">Drishti Legal</p>
+    <h1>Privacy Policy</h1>
+    <p class="meta">Updated December 2026 | Project ID: DRISHTI_101 | Team Technocrat</p>
+  </div>
+
+  <main>
+    <div class="notice">
+      <p style="margin:0;"><strong>Web demo notice:</strong> The hosted browser showcase at drishti-smart-navigation.vercel.app runs with simulated telemetry (<code>HR_DEMO=true</code>), uses no third-party advertising cookies, and loads no marketing analytics scripts. Because no non-essential cookies or trackers are used, no cookie consent banner is triggered on the web demo.</p>
+    </div>
+
+    <section>
+      <h2>1. Who Needs an Account (And Who Does Not)</h2>
+      <p>The blind-user Vision Assist screen works without creating an account. Caregivers who pair a physical DRISHTI_101 cane register with their name, email address, password (managed by Firebase Authentication), and mandatory +91 mobile number for emergency coordination.</p>
+    </section>
+
+    <section>
+      <h2>2. Live Adaptive GPS &amp; Safe Zones</h2>
+      <p>When a physical cane is paired, GPS coordinates, accuracy estimates, speed, and timestamps are stored in Cloud Firestore strictly for the cane's authorized owner and approved guardians. Safe-zone alerts run server-side with accuracy gating and hysteresis filtering.</p>
+    </section>
+
+    <section>
+      <h2>3. Smart Stick Sensors &amp; Health Updates</h2>
+      <p>The ESP32 smart cane reports online heartbeat timestamps, ultrasonic obstacle distance readings, wet-surface/puddle status, active configuration versions, and remote command acknowledgements over TLS using per-device HMAC-SHA256 signatures or owner-approved Firebase Auth credentials.</p>
+    </section>
+
+    <section>
+      <h2>4. Camera, Voice &amp; Assistive Vision AI</h2>
+      <p>On-device obstacle detection runs locally with MediaPipe EfficientDet-Lite2. When cloud reading modes are triggered (Text, Currency, Medicine, Scene), ephemeral camera frames are sent over HTTPS through the server-side proxy (<code>/api/groq/chat/completions</code>) to Groq Vision without embedding API keys in the browser bundle. Temporary frame files are deleted after processing.</p>
+    </section>
+
+    <section>
+      <h2>5. Family Guardian Circle &amp; SOS History</h2>
+      <p>Emergency SOS events, acknowledgements, and guardian roles (<code>primary</code>, <code>secondary</code>, <code>emergencyOnly</code>) are accessible only to authorized users under fail-closed Firestore security rules.</p>
+    </section>
+
+    <section>
+      <h2>6. Cookies, Analytics &amp; Tracking</h2>
+      <p>Drishti does not run advertising pixels, cross-site trackers, or third-party behavioral analytics. Browser storage is limited to essential app state (for example, selected theme and language preferences). The web demo sets no tracking cookies.</p>
+    </section>
+
+    <section>
+      <h2>7. Permissions &amp; Deleting Your Account</h2>
+      <ul>
+        <li>Camera, location, and notification permissions are requested only when using features that require them.</li>
+        <li>Caregivers can permanently delete their account inside Settings after confirming their password. Firestore data cleanup rolls back if Firebase Auth deletion fails.</li>
+        <li>For privacy questions or data requests, email <a href="mailto:support@drishti.app">support@drishti.app</a>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Copyright &copy; 2026 Team Technocrat</span>
+      <div class="footer-links">
+        <a href="/">Interactive Demo</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms &amp; Conditions</a>
+        <a href="mailto:support@drishti.app">support@drishti.app</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('menu-toggle');
+      var nav = document.getElementById('site-nav');
+      if (btn && nav) {
+        btn.addEventListener('click', function () {
+          var open = nav.classList.toggle('open');
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

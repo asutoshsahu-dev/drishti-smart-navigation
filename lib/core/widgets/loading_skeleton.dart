@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
 
-/// Shimmer-like loading skeleton placeholder.
+/// Restrained tonal loading placeholder that respects reduced-motion preferences.
 class LoadingSkeleton extends StatefulWidget {
   final double width;
   final double height;
@@ -12,7 +12,7 @@ class LoadingSkeleton extends StatefulWidget {
     super.key,
     required this.width,
     required this.height,
-    this.borderRadius = 12,
+    this.borderRadius = 6,
   });
 
   @override
@@ -32,8 +32,8 @@ class _LoadingSkeletonState extends State<LoadingSkeleton>
       duration: const Duration(milliseconds: 1400),
     );
     _animation = Tween<double>(
-      begin: 0.35,
-      end: 0.85,
+      begin: 0.0,
+      end: 0.45,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
@@ -64,9 +64,9 @@ class _LoadingSkeletonState extends State<LoadingSkeleton>
     final baseColor = isDark
         ? AppColors.surfaceInsetDark
         : AppColors.surfaceInsetLight;
-    final highlightColor = isDark
+    final pulseColor = isDark
         ? AppColors.surfaceDark
-        : Colors.white;
+        : AppColors.slate200;
     final borderColor = isDark
         ? AppColors.cardBorderDark
         : AppColors.cardBorderLight;
@@ -77,21 +77,11 @@ class _LoadingSkeletonState extends State<LoadingSkeleton>
       child: AnimatedBuilder(
         animation: _animation,
         builder: (context, child) {
-          final t = _animation.value;
           return Container(
             width: widget.width,
             height: widget.height,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  baseColor,
-                  Color.lerp(baseColor, highlightColor, t)!,
-                  baseColor,
-                ],
-                stops: const [0.0, 0.5, 1.0],
-              ),
+              color: Color.lerp(baseColor, pulseColor, _animation.value),
               borderRadius: BorderRadius.circular(widget.borderRadius),
               border: Border.all(
                 color: borderColor.withValues(alpha: 0.6),

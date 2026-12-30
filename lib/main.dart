@@ -51,6 +51,37 @@ Future<void> main() async {
   // Initialize centralized error tracking and diagnostics
   ErrorTrackingService().initialize();
 
+  // Provide a restrained, non-technical fallback widget on unexpected build errors
+  // instead of Flutter's raw grey/red error box in release builds.
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    ErrorTrackingService().recordError(
+      details.exception,
+      details.stack,
+      reason: 'ErrorWidget',
+      fatal: false,
+    );
+    if (kDebugMode) {
+      return ErrorWidget(details.exception);
+    }
+    return const Material(
+      color: Color(0xFFF6F7F9),
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Something went wrong while displaying this view. Please restart the screen.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Color(0xFF111827),
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
+  };
+
   // Initialize high-priority emergency notifications and channels
   await NotificationService().initialize(
     onSelectNotification: (response) {

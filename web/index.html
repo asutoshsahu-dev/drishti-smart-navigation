@@ -6,13 +6,24 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Drishti Smart Assistive Cane — Interactive Caregiver Portal & Vision Assist Web Demo by Team Technocrat.">
-  <meta name="theme-color" content="#0F172A">
+  <meta name="description" content="Drishti Smart Assistive Cane: interactive caregiver portal and Vision Assist web demo by Team Technocrat.">
+  <meta name="theme-color" content="#0F1115">
+  <link rel="canonical" href="https://drishti-smart-navigation.vercel.app/">
 
-  <!-- Open Graph / link preview -->
-  <meta property="og:title" content="Drishti — Smart Navigation Cane (Live Demo)">
+  <!-- Open Graph / social sharing preview -->
+  <meta property="og:site_name" content="Drishti">
+  <meta property="og:title" content="Drishti: Smart Navigation Cane (Live Demo)">
   <meta property="og:description" content="Interactive browser demo featuring live GPS telemetry simulation, safe-zone geofencing, SOS hub, and caregiver management.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://drishti-smart-navigation.vercel.app/">
+  <meta property="og:image" content="https://drishti-smart-navigation.vercel.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Drishti Smart Navigation Cane logo and interactive caregiver demo preview">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Drishti: Smart Navigation Cane (Live Demo)">
+  <meta name="twitter:description" content="Interactive browser demo featuring live GPS telemetry simulation, safe-zone geofencing, SOS hub, and caregiver management.">
+  <meta name="twitter:image" content="https://drishti-smart-navigation.vercel.app/og-image.png">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -23,25 +34,36 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png">
 
-  <title>Drishti — Smart Navigation Cane (Live Demo)</title>
+  <title>Drishti: Smart Navigation Cane (Live Demo)</title>
   <link rel="manifest" href="manifest.json">
 
   <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #f8fafc;
+      overflow-x: hidden;
+      font-size: 16px;
+      background: #F6F7F9;
+      color: #111827;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
       html, body {
-        background: #0f172a;
-        color: #f8fafc;
+        background: #0F1115;
+        color: #F3F4F6;
       }
-      #drishti-loader p {
-        color: #94a3b8;
+      #drishti-loader p,
+      #drishti-loader footer,
+      #drishti-loader footer a {
+        color: #9CA3AF;
+      }
+      #drishti-loader img {
+        border-color: #374151;
       }
     }
     #drishti-loader {
@@ -51,53 +73,104 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 14px;
+      gap: 0.875rem;
+      padding: 1.5rem;
       z-index: 9999;
-      transition: opacity 0.25s ease;
+      transition: opacity 0.2s ease;
+    }
+    #drishti-loader a.loader-brand {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: inherit;
     }
     #drishti-loader img {
       width: 72px;
       height: 72px;
-      border-radius: 18px;
-      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+      border-radius: 4px;
+      border: 1px solid #D1D5DB;
     }
     #drishti-loader h1 {
       margin: 0;
-      font-size: 20px;
-      letter-spacing: 2.5px;
+      font-size: 1.25rem;
+      letter-spacing: 0.14em;
       font-weight: 800;
     }
     #drishti-loader p {
       margin: 0;
-      font-size: 13px;
-      color: #64748b;
+      font-size: 0.875rem;
+      color: #4B5563;
+      text-align: center;
     }
     .drishti-spinner {
       width: 24px;
       height: 24px;
-      border: 3px solid rgba(37, 99, 235, 0.2);
-      border-top-color: #2563eb;
+      border: 2px solid #D1D5DB;
+      border-top-color: #2563EB;
       border-radius: 50%;
       animation: drishti-spin 0.8s linear infinite;
     }
+    #drishti-loader footer {
+      position: absolute;
+      bottom: 1rem;
+      left: 0;
+      right: 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem 1rem;
+      padding: 0 1rem;
+      font-size: 0.75rem;
+      color: #5A6270;
+    }
+    #drishti-loader footer a {
+      color: #1D4ED8;
+      text-decoration: underline;
+    }
     @keyframes drishti-spin {
       to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #drishti-loader {
+        transition: none;
+      }
+      .drishti-spinner {
+        animation: none;
+        border-top-color: #2563EB;
+      }
     }
   </style>
 </head>
 <body>
   <div id="drishti-loader" role="status" aria-live="polite">
-    <img src="favicon.png" alt="Drishti logo">
-    <h1>DRISHTI</h1>
-    <p>Loading interactive demo…</p>
+    <a class="loader-brand" href="/">
+      <img src="icons/Icon-192.png" alt="Drishti Smart Navigation Cane logo" width="72" height="72">
+      <h1>DRISHTI</h1>
+    </a>
+    <p>Loading interactive caregiver demo...</p>
     <div class="drishti-spinner" aria-hidden="true"></div>
+    <footer>
+      <span>&copy; 2026 Team Technocrat</span>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms</a>
+      <a href="mailto:support@drishti.app">support@drishti.app</a>
+    </footer>
   </div>
+  <noscript>
+    <main style="width:92%;max-width:44rem;margin:2rem auto;padding:1.5rem;border:1px solid #D1D5DB;border-radius:4px;">
+      <h1 style="font-size:1.75rem;margin-top:0;">Drishti Smart Navigation Cane</h1>
+      <p>The interactive Flutter Web demo requires JavaScript. You can still read our <a href="/privacy.html">Privacy Policy</a>, <a href="/terms.html">Terms &amp; Conditions</a>, or contact <a href="mailto:support@drishti.app">support@drishti.app</a>.</p>
+      <p style="font-size:0.875rem;color:#4B5563;">Copyright &copy; 2026 Team Technocrat</p>
+    </main>
+  </noscript>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var loader = document.getElementById('drishti-loader');
       if (loader) {
         loader.style.opacity = '0';
-        setTimeout(function () { loader.remove(); }, 280);
+        setTimeout(function () { loader.remove(); }, 220);
       }
     });
   </script>

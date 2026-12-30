@@ -4,10 +4,10 @@
 /// Bump with every release/update via `tool/bump_version.ps1`.
 class AppVersion {
   /// Semantic Version (`MAJOR.MINOR.PATCH`)
-  static const String version = '1.5.22';
+  static const String version = '1.5.23';
 
   /// Monotonic Android/iOS Build Number (`+BUILD` in pubspec.yaml)
-  static const int buildNumber = 40;
+  static const int buildNumber = 41;
 
   /// Full SemVer + Build identifier (exact match to `pubspec.yaml`)
   static const String fullVersion = '$version+$buildNumber';

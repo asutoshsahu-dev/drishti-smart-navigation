@@ -7,6 +7,7 @@ const {
 const { getMessaging } = require('firebase-admin/messaging');
 const { onRequest } = require('firebase-functions/v2/https');
 const { onDocumentCreated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
+const logger = require('firebase-functions/logger');
 const {
   MAX_FCM_MULTICAST_BATCH,
   isPlainObject,
@@ -93,7 +94,9 @@ async function authenticateHmacRequest(req) {
       }
       await cleanupBatch.commit();
     }
-  } catch (_) {}
+  } catch (err) {
+    logger.warn('seenSignatures_inline_cleanup_failed', { deviceId, error: String(err?.message || err) });
+  }
 
   return { ok: true, deviceId };
 }
@@ -315,11 +318,14 @@ exports.ingestTelemetry = onRequest(
         expBatch.update(ref, { status: 'EXPIRED' });
       }
       await expBatch.commit();
-    } catch (_) {}
+    } catch (err) {
+      logger.warn('expired_commands_cleanup_failed', { deviceId, error: String(err?.message || err) });
+    }
   }
 
   const sortedCommands = activeCommands.slice(0, 10);
 
+  res.set('Cache-Control', 'no-store');
   res.status(200).json({
     ok: true,
     serverEpoch: Math.floor(Date.now() / 1000),
@@ -372,14 +378,35 @@ exports.ackCommand = onRequest(
     acknowledgedAt: FieldValue.serverTimestamp(),
   });
 
+  res.set('Cache-Control', 'no-store');
   res.status(200).json({ ok: true });
 });
+
+/**
+ * Lightweight health-check endpoint for uptime monitoring and post-deploy verification.
+ */
+exports.health = onRequest(
+  { cors: false, concurrency: 20, maxInstances: 10 },
+  (req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.set('Allow', 'GET, HEAD');
+      res.status(405).json({ error: 'method_not_allowed' });
+      return;
+    }
+    res.set('Cache-Control', 'no-store');
+    res.status(200).json({
+      status: 'ok',
+      service: 'drishti-cloud-functions',
+      timestamp: new Date().toISOString(),
+    });
+  },
+);
 
 /**
  * Server-side Geofence evaluation trigger whenever a new GPS breadcrumb is recorded.
  */
 exports.onLocationCreated = onDocumentCreated(
-  'devices/{deviceId}/locations/{locationId}',
+  { document: 'devices/{deviceId}/locations/{locationId}', maxInstances: 50 },
   async (event) => {
     const data = event.data?.data();
     if (!data) return;
@@ -397,7 +424,7 @@ async function dispatchFcmToUsers(recipientUids, payload) {
 
   const tokenSnaps = await Promise.all(
     uids.map((uid) =>
-      db.collection('users').doc(uid).collection('fcmTokens').get(),
+      db.collection('users').doc(uid).collection('fcmTokens').limit(50).get(),
     ),
   );
 
@@ -463,7 +490,7 @@ async function dispatchFcmToUsers(recipientUids, payload) {
  * batches up to 500 tokens/FIDs per call, and prunes invalid entries automatically.
  */
 exports.onDeviceEventCreated = onDocumentCreated(
-  'devices/{deviceId}/events/{eventId}',
+  { document: 'devices/{deviceId}/events/{eventId}', maxInstances: 50 },
   async (event) => {
     const evt = event.data?.data();
     if (!evt) return;
@@ -472,6 +499,19 @@ exports.onDeviceEventCreated = onDocumentCreated(
 
     const deviceId = event.params.deviceId;
     const deviceRef = db.collection('devices').doc(deviceId);
+    const eventRef = deviceRef.collection('events').doc(event.params.eventId);
+
+    // Idempotent dispatch guard against at-least-once Firestore trigger redelivery
+    const shouldDispatch = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(eventRef);
+      if (!snap.exists || snap.data()?.fcmDispatchedAt) {
+        return false;
+      }
+      tx.update(eventRef, { fcmDispatchedAt: FieldValue.serverTimestamp() });
+      return true;
+    });
+    if (!shouldDispatch) return;
+
     const isGeofenceEvent = type === 'GEOFENCE_EXIT' || type === 'GEOFENCE_ENTER';
 
     const [deviceSnap, zoneSnap] = await Promise.all([
@@ -509,10 +549,26 @@ exports.onDeviceEventCreated = onDocumentCreated(
  * Push notification when an owner adds another registered guardian via their 4-digit code.
  */
 exports.onGuardianInviteCreated = onDocumentCreated(
-  'users/{uid}/guardianInvites/{inviteId}',
+  { document: 'users/{uid}/guardianInvites/{inviteId}', maxInstances: 25 },
   async (event) => {
     const invite = event.data?.data();
     if (!invite) return;
+
+    // Idempotent dispatch guard against at-least-once Firestore trigger redelivery
+    const inviteRef = db
+      .collection('users')
+      .doc(event.params.uid)
+      .collection('guardianInvites')
+      .doc(event.params.inviteId);
+    const shouldDispatch = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(inviteRef);
+      if (!snap.exists || snap.data()?.fcmDispatchedAt) {
+        return false;
+      }
+      tx.update(inviteRef, { fcmDispatchedAt: FieldValue.serverTimestamp() });
+      return true;
+    });
+    if (!shouldDispatch) return;
 
     const payload = buildGuardianInvitePayload({
       inviteId: event.params.inviteId,
@@ -527,7 +583,7 @@ exports.onGuardianInviteCreated = onDocumentCreated(
  * document is deleted so removed users lose access immediately without stale loops.
  */
 exports.onGuardianMemberDeleted = onDocumentDeleted(
-  'devices/{deviceId}/guardians/{guardianId}',
+  { document: 'devices/{deviceId}/guardians/{guardianId}', maxInstances: 25 },
   async (event) => {
     const deviceId = event.params.deviceId;
     const guardianId = event.params.guardianId;

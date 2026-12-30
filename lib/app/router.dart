@@ -34,6 +34,9 @@ CustomTransitionPage<void> _buildSmoothAuthPage(
     reverseTransitionDuration: const Duration(milliseconds: 200),
     child: child,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+        return child;
+      }
       final curved = CurvedAnimation(
         parent: animation,
         curve: Curves.easeOutCubic,

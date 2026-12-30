@@ -30,6 +30,19 @@ class ErrorTrackingService {
     }
   }
 
+  static final RegExp _emailPattern =
+      RegExp(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}');
+  static final RegExp _phonePattern = RegExp(r'\+?\d[\d\s\-()]{8,}\d');
+  static final RegExp _bearerPattern =
+      RegExp(r'Bearer\s+[A-Za-z0-9\-._~+/]+=*', caseSensitive: false);
+
+  static String _scrubPii(String input) {
+    return input
+        .replaceAll(_bearerPattern, 'Bearer [REDACTED]')
+        .replaceAll(_emailPattern, '[EMAIL_REDACTED]')
+        .replaceAll(_phonePattern, '[PHONE_REDACTED]');
+  }
+
   /// Reports an exception with an optional stack trace.
   void recordError(
     dynamic exception,
@@ -38,16 +51,17 @@ class ErrorTrackingService {
     bool fatal = false,
   }) {
     final prefix = fatal ? 'FATAL' : 'ERROR';
+    final safeMessage = _scrubPii(exception.toString());
     _appendBreadcrumb(
-      '[${DateTime.now().toIso8601String()}] $prefix${reason != null ? ' ($reason)' : ''}: $exception',
+      '[${DateTime.now().toIso8601String()}] $prefix${reason != null ? ' ($reason)' : ''}: $safeMessage',
     );
     if (kDebugMode) {
-      debugPrint('🚨 [ErrorTracker] Error recorded: $exception');
+      debugPrint('[ErrorTracker][$prefix] Error recorded: $safeMessage');
       if (reason != null) debugPrint('   Reason: $reason');
       if (stack != null) debugPrint('   Stack: $stack');
     } else {
-      // No external crash backend wired; keep concise release console signal.
-      debugPrint('[ErrorTracker][$prefix] ${reason ?? 'Unhandled'}: $exception');
+      // No external crash backend wired; keep concise scrubbed release console signal.
+      debugPrint('[ErrorTracker][$prefix] ${reason ?? 'Unhandled'}: $safeMessage');
     }
   }
 

@@ -1,10 +1,10 @@
-# Drishti Smart Navigation Cane (`DRISHTI_101`) — `v1.5.22+40` (Final Release)
+# Drishti Smart Navigation Cane (`DRISHTI_101`) — `v1.5.23+41` (Final Release)
 
 [![Live Web Demo](https://img.shields.io/badge/Live%20Web%20Demo-Open%20on%20Vercel-000000?logo=vercel)](https://drishti-smart-navigation.vercel.app)
 [![Status](https://img.shields.io/badge/Project%20Status-Examined%20in%20Exhibition%20%28Final%20Build%29-15803D)](#project-status--final-release-note)
 [![CI](https://github.com/asutoshsahu-dev/drishti-smart-navigation/actions/workflows/ci.yml/badge.svg)](https://github.com/asutoshsahu-dev/drishti-smart-navigation/actions/workflows/ci.yml)
-[![Flutter Tests](https://img.shields.io/badge/Flutter%20Tests-267%20passing-15803D)](#verification-automated-tests--troubleshooting)
-[![Cloud Functions Tests](https://img.shields.io/badge/Node%20Tests-13%20passing-15803D)](#verification-automated-tests--troubleshooting)
+[![Flutter Tests](https://img.shields.io/badge/Flutter%20Tests-269%20passing-15803D)](#verification-automated-tests--troubleshooting)
+[![Node Tests](https://img.shields.io/badge/Node%20Tests-32%20passing-15803D)](#verification-automated-tests--troubleshooting)
 [![Platform](https://img.shields.io/badge/Platform-Android%20API%2024%2B%20%7C%20Web%20Demo-2563EB)](#software-sdks-native-assets--permissions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -33,6 +33,7 @@
 | **Host your own copy on Vercel (share your own link)** | ~5 minutes | No | [Deploy Your Own Copy on Vercel](#deploy-your-own-copy-on-vercel-no-coding-needed) |
 | **I lost my laptop — rebuild everything from scratch** | 30–60 minutes | Beginner-friendly | [Lost-Laptop Complete Rebuild Checklist](#lost-laptop-complete-rebuild-checklist) |
 | **Run the mobile app offline on a phone/emulator** | ~15 minutes | Minimal | [Step 0](#step-0--install-the-free-apps-on-a-brand-new-laptop) → [Step 1–2](#step-1--download-the-project-from-github) |
+| **Review AI / Retrieval Engineering (`Hybrid RAG + Eval`)** | 1 minute | No | [Jump to Hybrid RAG + Eval Scorecard](#hybrid-documentation-rag--eval-scorecard) |
 | **Build the full live system (Android + Firebase + ESP32 cane)** | 1–2 hours | Step-by-step | [Complete Zero-to-Working Setup](#zero-to-working-setup-step-by-step-guide) |
 
 ---
@@ -44,7 +45,7 @@
 3. [Plain-English Glossary (For Non-Technical Readers)](#plain-english-glossary-for-non-technical-readers)
 4. [System Architecture & Operating Modes](#system-architecture--operating-modes)
 5. [Engineering Trade-offs & Design Decisions](#engineering-trade-offs--design-decisions)
-6. [Final Release Summary (`v1.5.21+39` – `v1.5.22+40`)](#final-release-summary-v152139--v152240)
+6. [Final Release Summary (`v1.5.21+39` – `v1.5.23+41`)](#final-release-summary-v152139--v152341)
 7. [Complete Repository Map](#complete-repository-map)
 8. [Hardware Bill of Materials (BOM)](#hardware-bill-of-materials-bom)
 9. [Pin-to-Pin ESP32 Wiring Guide & Schematics](#pin-to-pin-esp32-wiring-guide--schematics)
@@ -52,8 +53,9 @@
 11. [Zero-to-Working Setup: Step-by-Step Guide](#zero-to-working-setup-step-by-step-guide)
 12. [First Boot, Pairing & End-to-End Walkthrough](#first-boot-pairing--end-to-end-walkthrough)
 13. [Verification, Automated Tests & Troubleshooting](#verification-automated-tests--troubleshooting)
-14. [Final Closure Status, Limitations & Security Policy](#final-closure-status-limitations--security-policy)
-15. [Disclaimer](#disclaimer)
+14. [Hybrid RAG + Eval Scorecard (For Recruiters & Engineers)](#hybrid-documentation-rag--eval-scorecard)
+15. [Final Closure Status, Limitations & Security Policy](#final-closure-status-limitations--security-policy)
+16. [Disclaimer](#disclaimer)
 
 ---
 
@@ -219,13 +221,14 @@ sequenceDiagram
 
 ---
 
-## Final Release Summary (`v1.5.21+39` – `v1.5.22+40`)
+## Final Release Summary (`v1.5.21+39` – `v1.5.23+41`)
 
+- **Web Hardening, Health Endpoint & Hybrid RAG Eval (`v1.5.23+41`):** Added static crawlable legal pages (`web/privacy.html`, `web/terms.html`), SEO/social assets (`web/og-image.png`, `web/robots.txt`, `web/sitemap.xml`), `vercel.json` CSP/HSTS/cache headers, `/api/health` and Cloud Functions `exports.health`, structured logging & FCM idempotency guards, SVG/size validation on the Groq proxy, custom `ErrorWidget.builder`, PII log scrubbing, reduced-motion auth routes, clickable `mailto:` legal contact, Dependabot + CI proxy tests, and a zero-dependency **Hybrid RAG + Eval Scorecard** (`rag/`).
 - **Vercel Live Web Demo (`2026-12-23`):** Added `web/` target with Drishti branding/splash screen, conditional imports removing hard `dart:io` dependencies (`network_lookup_*.dart`, `temp_file_cleanup_*.dart`), web notification/Firebase guards, `HR_DEMO=true` interactive demo seeding (`Explore Live Demo` button + live simulated `DRISHTI_101` telemetry), [vercel.json](vercel.json), and [vercel-build.sh](vercel-build.sh) connected to https://drishti-smart-navigation.vercel.app.
 - **Final Deep Code, UI & Accessibility Audit (`v1.5.22+40`):** Fixed `_ForgotPasswordSheet` to inspect `AuthController.sendPasswordResetEmail` results and surface real errors, guarded `PairDeviceScreen` hardware link approval (`approveDeviceAuthRequest`), fixed `NotificationCenterSheet` header/empty-state overflow and WCAG AA contrast at `320x568` (`1.50x` text scale), improved `1.50x` wrapping/scaling across key screens, sanitized SOS SnackBar errors, and completed TalkBack semantics and tooltips.
 - **Rules, Validation & Auth Hardening (`v1.5.21+39`):** Hardened Firestore list/guardian rules, fixed `MapTelemetryOverlay` chip wrapping and `AppErrorState` `320dp` overflow, resolved `PairDeviceScreen` ID dialog validation and dispose race, prevented unauthorized missing-phone edit redirects, bounded offline FCM token cleanup timeouts, and reset active device IDs cleanly on sign-out.
 - **Mapping, Firmware & Core Hardening (`v1.5.19+37` – `v1.5.20+38`):** `flutter_map ^8.4.0` integration with `ExpandableAttributionLayer`, `LayoutBuilder` map overlays, Google Maps SDK gating on `GOOGLE_MAPS_API_KEY`, geofence hysteresis/sequence guards, `2.5s` boot grace + `24ms` ESP32 SOS EMI debouncing, and FC-37 `AO <= 3500` rain threshold guard.
-- **Final Verification Coverage:** **267 Flutter unit/widget/regression tests** across 17 files in `test/` and **13 Cloud Functions unit tests** ([geofence_and_hmac.test.js](functions/geofence_and_hmac.test.js)). Full history in [CHANGELOG.md](CHANGELOG.md).
+- **Final Verification Coverage:** **269 Flutter unit/widget/regression tests** across 17 files in `test/`, **13 Cloud Functions unit tests** ([geofence_and_hmac.test.js](functions/geofence_and_hmac.test.js)), **12 Groq proxy & health tests** ([groq_proxy.test.js](test/groq_proxy.test.js)), and **7 Hybrid RAG tests** ([rag_eval.test.js](test/rag_eval.test.js)). Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -295,7 +298,13 @@ smart_navigation/
 ├── firestore.indexes.json                       # Composite /commands index + /seenSignatures TTL override
 ├── firebase.json                                # Firebase CLI deployment manifest
 ├── tool/                                        # run_with_env.ps1, build_apk_with_env.ps1, bump_version.ps1
-├── test/                                        # 267 Flutter tests across 17 test suites
+├── rag/                                         # Zero-dependency Hybrid RAG (BM25 + dense vector RRF) & eval CLI
+│   ├── chunker.js                               # Heading-aware Markdown chunker over 11 real repo docs
+│   ├── retriever.js                             # Okapi BM25 + 1024-d hashed IDF n-gram vectors + RRF + pluggable embedFn
+│   ├── eval_dataset.json                        # 25 golden QA queries (20 answerable + 5 abstention controls)
+│   ├── eval.js                                  # Benchmark runner measuring relevance, faithfulness & latency
+│   └── query.js                                 # Local documentation Q&A CLI with line-level citations
+├── test/                                        # 269 Flutter tests across 17 suites + 3 Node test suites
 ├── .env.example                                 # Template for gitignored .env runtime defines
 ├── CHANGELOG.md                                 # Release history
 └── README.md                                    # Complete rebuild + hardware + software documentation (this file)
@@ -640,18 +649,56 @@ flutter build web --release --dart-define=USE_FIREBASE=false --dart-define=HR_DE
 # 1. Dart & Flutter static analysis (0 issues expected)
 flutter analyze --no-pub
 
-# 2. Full Flutter unit, widget & regression test suite (267 tests)
+# 2. Full Flutter unit, widget & regression test suite (269 tests)
 flutter test --no-pub -r compact
 
-# 3. Cloud Functions HMAC & geofence unit tests (13 tests)
+# 3. Cloud Functions, Groq proxy/health & Hybrid RAG unit tests (13 + 12 + 7 = 32 tests)
 npm --prefix functions test
+node --test test/groq_proxy.test.js
+node --test test/rag_eval.test.js
 
-# 4. Android debug APK compilation check (standalone offline mode)
+# 4. Hybrid RAG evaluation scorecard (strict regression gate)
+node rag/eval.js --strict
+
+# 5. Ask a grounded question over repository docs
+node rag/query.js "Which GPIO pin connects to the HC-SR04 ECHO pin?"
+
+# 6. Android debug APK compilation check (standalone offline mode)
 flutter build apk --debug --no-pub --dart-define=USE_FIREBASE=false
 
-# 5. Web HR demo release compilation check
+# 7. Web HR demo release compilation check
 flutter build web --release --no-pub --dart-define=USE_FIREBASE=false --dart-define=HR_DEMO=true
 ```
+
+---
+
+## Hybrid Documentation RAG & Eval Scorecard
+
+### Why This Matters (Recruiter & Hiring-Manager View)
+
+- **Grounded, no-guessing answers:** Every answer over Drishti's real engineering, wiring, security, and setup docs returns exact `file:line` citations, and out-of-scope questions (like Bluetooth UUIDs, iOS App Store, or Stripe billing) are honestly answered with *"Not documented in indexed repository docs."* instead of inventing facts.
+- **Measured quality, not claims:** The repo compares **BM25 keyword search**, **vector similarity search**, and **Hybrid Reciprocal Rank Fusion (RRF)** side-by-side on **relevance** (`Hit@k`, `MRR`, `NDCG@5`), **faithfulness** (`Citation Grounding`, `Fact Coverage@5`, `Abstention Acc`), and **latency** (`mean`, `p50`, `p95` ms) automatically inside GitHub Actions CI (`node rag/eval.js --strict`).
+- **Sound engineering judgment:** Hybrid RAG is intentionally **kept outside the real-time ESP32 cane and Assistive Vision hazard loops**, where deterministic sensor timing and sub-second obstacle alerts matter most. It runs as a zero-dependency Node.js module (`rag/`), adding **0 bytes** to the Android APK or Flutter Web bundle and requiring **zero paid API keys**.
+
+### Technical Summary
+
+- **Corpus:** 11 real repository Markdown documents (`README.md`, `SECURITY.md`, `CHANGELOG.md`, `architecture-review.md`, `design.md`, and `info/*.md`) split into **375 heading-aware chunks** with exact `source:Lstart-Lend` line citations.
+- **Hybrid Retrieval:** **Okapi BM25** (`k1=1.5`, `b=0.75`, preserving hardware tokens like `GPIO18`, `HC-SR04`, `HMAC-SHA256`) + **dense vector cosine similarity** (`1024-d` L2-normalized IDF-weighted word unigram/bigram + char 3–5 gram signed-hash vectors; pluggable `embedFn` hook accepts external neural embeddings when desired) fused with **Reciprocal Rank Fusion** (`k=60`).
+- **Grounded Generation & Abstention:** Deterministic extractive answers cite verbatim lines only and abstain (`"Not documented in indexed repository docs."`) using IDF-weighted OOV term coverage on out-of-scope queries (e.g., BLE UUID, iOS App Store, Stripe billing, Postgres migrations, solar panel).
+
+Measured locally (`node rag/eval.js --strict`, Node `v26.15.1`, 20 answerable + 5 unanswerable queries, 3 measured runs after warmup; index build `183.19 ms`):
+
+| Mode | Hit@1 | Hit@3 | Hit@5 | MRR | NDCG@5 | Citation Grounding | Fact Coverage@5 | Abstention Acc | Mean (ms) | p50 (ms) | p95 (ms) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **bm25** | 95.0% | 100.0% | 100.0% | 0.975 | 0.762 | 100.0% | 100.0% | 100.0% | 1.14 | 1.10 | 1.41 |
+| **vector** | 85.0% | 95.0% | 100.0% | 0.910 | 0.721 | 100.0% | 98.0% | 100.0% | 0.94 | 0.94 | 1.14 |
+| **hybrid** | 90.0% | 100.0% | 100.0% | 0.942 | 0.750 | 100.0% | 98.0% | 100.0% | 0.93 | 0.93 | 1.09 |
+
+**Methodology & Honesty Notes:**
+- Offline default uses deterministic **hashed IDF n-gram dense vectors**, not transformer/neural embeddings; pass `embedFn` to `HybridRagIndex` to evaluate external neural embeddings via `searchAsync`.
+- `Citation Grounding` (`100.0%`) measures verbatim claim traceability inside extractive answers (no generative LLM); if pairing with an LLM answer generator, add a separate LLM-as-a-judge faithfulness pass.
+- Because the corpus is rich in exact hardware/security identifiers (`GPIO18`, `HMAC-SHA256`, `DRISHTI_101`), lexical **BM25** slightly leads exact-match `Hit@1`/`MRR`, while **Vector** handles morphological/typo queries (e.g., `"geofncing hystresis gps drift"`), and **Hybrid RRF** delivers `100.0%` `Hit@3`/`Hit@5`, `100.0%` abstention accuracy, and the lowest `p95` latency (`1.09 ms`).
+- Reproduce anytime with `node rag/eval.js` (or `node rag/eval.js --json`).
 
 ### Quick Hardware, App & Vercel Troubleshooting
 
@@ -668,9 +715,9 @@ flutter build web --release --no-pub --dart-define=USE_FIREBASE=false --dart-def
 
 ## Final Closure Status, Limitations & Security Policy
 
-- **Project Closure (`v1.5.22+40`):** All core engineering, exhibition examination, audit remediation, documentation synchronization, automated test milestones, and live Vercel Web demo deployment are complete.
+- **Project Closure (`v1.5.23+41`):** All core engineering, exhibition examination, audit remediation, web SEO/legal/security hardening, Hybrid RAG + Eval Scorecard benchmarking, automated test milestones, and live Vercel Web demo deployment are complete.
 - **Architectural Notes (Non-Blocking for Prototype):** `firmware/esp32_smart_cane/sketch/sketch.ino` (~2,820 LOC) and `lib/features/geofence/presentation/geofence_screen.dart` (~2,360 LOC, hosting map UI and Nominatim/Google reverse-geocoding helpers) remain single-file modules as shipped in the final build.
-- **Verification Scope Boundaries:** All `267` Flutter tests and `13` Cloud Functions tests run deterministically in CI against `InMemoryDataStore` and mocked network channels; end-to-end Firebase Auth/FCM multi-device push latency and physical cane power draws require live Firebase + hardware staging credentials.
+- **Verification Scope Boundaries:** All `269` Flutter tests and `32` Node tests (`13` Cloud Functions, `12` Groq proxy & `/api/health`, `7` Hybrid RAG) plus the strict RAG eval gate run deterministically in CI against `InMemoryDataStore` and mocked network channels; end-to-end Firebase Auth/FCM multi-device push latency and physical cane power draws require live Firebase + hardware staging credentials.
 - **Platform Scope & Tooling:** Targets **Android API 24+** (full hardware + Firebase + ML Vision) and **Web** (interactive simulator/HR demo on Vercel); Flutter `3.47.1`, Dart `^3.12.0`. The iOS runner is not configured. Downstream Gradle debug builds emit upstream Flutter Kotlin Gradle Plugin (`KGP`) deprecation notices for `firebase_auth`, `firebase_core`, and `flutter_tts`.
 - **Security & Licensing:** Security architecture, threat boundaries, and vulnerability reporting instructions live in [SECURITY.md](SECURITY.md). Licensed under the [MIT License](LICENSE).
 

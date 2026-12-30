@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_version.dart';
@@ -676,12 +677,64 @@ class _DocumentReaderView extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 1),
-                          SelectableText(
-                            contactEmail,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryFor(isDark),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(4),
+                            onTap: () async {
+                              final uri = Uri(scheme: 'mailto', path: contactEmail);
+                              try {
+                                final launched = await launchUrl(uri);
+                                if (!launched && context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'No email app found. Copied $contactEmail instead.',
+                                        style: TextStyle(
+                                          color: AppColors.onPrimaryFor(isDark),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      backgroundColor: AppColors.primaryFor(isDark),
+                                      behavior: SnackBarBehavior.floating,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                    ),
+                                  );
+                                  Clipboard.setData(ClipboardData(text: contactEmail));
+                                }
+                              } catch (_) {
+                                Clipboard.setData(ClipboardData(text: contactEmail));
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Copied $contactEmail to clipboard',
+                                        style: TextStyle(
+                                          color: AppColors.onPrimaryFor(isDark),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      backgroundColor: AppColors.primaryFor(isDark),
+                                      behavior: SnackBarBehavior.floating,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Text(
+                                contactEmail,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryFor(isDark),
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
                             ),
                           ),
                         ],
